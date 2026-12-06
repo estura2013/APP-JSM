@@ -1,0 +1,350 @@
+import { useRouter } from 'expo-router';
+import { Plus, Search, Trash2, X } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CustomerRow } from '@/components/CustomerRow';
+import { Button, Card, EmptyState, Field, Input } from '@/components/ui';
+import { colors, contentLayout, radius, spacing } from '@/constants/theme';
+import { currency } from '@/lib/format';
+import { useLedger } from '@/lib/ledger';
+
+type SortKey = 'due' | 'name' | 'recent';
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'due', label: 'Due (high → low)' },
+  { key: 'name', label: 'Name (A → Z)' },
+  { key: 'recent', label: 'Most recent activity' },
+];
+
+export default function CustomersScreen() {
+  const router = useRouter();
+  const { ready, customers, entries, balanceFor, addCustomer, deleteCustomer } =
+    useLedger();
+
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<SortKey>('due');
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    contact: '',
+    address: '',
+    openingBalance: '',
+    notes: '',
+  });
+  const [formError, setFormError] = useState('');
+
+  const list = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    let result = customers.filter(
+      (c) =>
+        !term ||
+        c.name.toLowerCase().includes(term) ||
+        c.contact.toLowerCase().includes(term) ||
+        c.address.toLowerCase().includes(term),
+    );
+    result = [...result].sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name);
+      if (sort === 'recent') {
+        const lastOf = (id: string) => {
+          const list2 = entries.filter((e) => e.customerId === id);
+          return list2.length ? list2[list2.length - 1].date : '';
+        };
+        return lastOf(b.id).localeCompare(lastOf(a.id));
+      }
+      return balanceFor(b.id) - balanceFor(a.id);
+    });
+    return result;
+  }, [customers, entries, search, sort, balanceFor]);
+
+  const totals = useMemo(() => {
+    const due = customers.reduce((s, c) => s + Math.max(0, balanceFor(c.id)), 0);
+    const credit = customers.reduce((s, c) => s + Math.max(0, -balanceFor(c.id)), 0);
+    return { due, credit };
+  }, [customers, balanceFor]);
+
+  const submit = () => {
+    if (!form.name.trim()) {
+      setFormError('Customer name is required');
+      return;
+    }
+    addCustomer({
+      name: form.name.trim(),
+      contact: form.contact.trim() || '—',
+      address: form.address.trim() || '—',
+      openingBalance: Number(form.openingBalance) || 0,
+      notes: form.notes.trim(),
+    });
+    setForm({
+      name: '',
+      contact: '',
+      address: '',
+      openingBalance: '',
+      notes: '',
+    });
+    setFormError('');
+    setAddOpen(false);
+  };
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={[styles.header, contentLayout]}>
+        <Text style={styles.kicker}>Sales Ledger</Text>
+        <Text style={styles.title}>Customers</Text>
+        <Text style={styles.subtitle}>
+          {customers.length} customers · {currency(totals.due)} pending ·{' '}
+          {currency(totals.credit)} in advance
+        </Text>
+      </View>
+
+      <View style={[styles.toolbar, contentLayout]}>
+        <View style={styles.searchBox}>
+          <Search color={colors.textFaint} size={16} />
+          <Input
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search customers"
+            style={styles.searchInput}
+          />
+          {search ? (
+            <Pressable onPress={() => setSearch('')} hitSlop={8}>
+              <X color={colors.textMuted} size={16} />
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={styles.sortRow}>
+          {SORTS.map((s) => (
+            <Pressable
+              key={s.key}
+              onPress={() => setSort(s.key)}
+              style={[styles.sortChip, sort === s.key && styles.sortChipActive]}
+            >
+              <Text
+                style={[
+                  styles.sortChipText,
+                  sort === s.key && styles.sortChipTextActive,
+                ]}
+              >
+                {s.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <FlatList
+        data={list}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        style={contentLayout}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => (
+          <View>
+            <CustomerRow
+              customer={item}
+              balance={balanceFor(item.id)}
+              onPress={() =>
+                router.push({
+                  pathname: '/customer/[id]',
+                  params: { id: item.id },
+                })
+              }
+            />
+            <Pressable
+              style={styles.deleteRow}
+              onPress={() => deleteCustomer(item.id)}
+            >
+              <Trash2 color={colors.textFaint} size={14} />
+              <Text style={styles.deleteText}>Remove customer</Text>
+            </Pressable>
+          </View>
+        )}
+        ListEmptyComponent={
+          <Card>
+            <EmptyState
+              title={search ? 'No matches found' : 'No customers yet'}
+              message={
+                search
+                  ? `Nothing matches “${search}”. Try a different search.`
+                  : 'Add your first customer to start tracking sales and payments.'
+              }
+              action={
+                search ? (
+                  <Button label="Clear search" variant="secondary" onPress={() => setSearch('')} />
+                ) : (
+                  <Button label="Add customer" onPress={() => setAddOpen(true)} />
+                )
+              }
+            />
+          </Card>
+        }
+      />
+
+      <Pressable style={styles.fab} onPress={() => setAddOpen(true)}>
+        <Plus color={colors.white} size={24} />
+      </Pressable>
+
+      <Modal visible={addOpen} animationType="slide" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add Customer</Text>
+              <Pressable onPress={() => setAddOpen(false)} hitSlop={10}>
+                <X color={colors.textMuted} size={22} />
+              </Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Field label="Customer / Business Name" error={formError}>
+                <Input
+                  value={form.name}
+                  onChangeText={(v) => {
+                    setForm((f) => ({ ...f, name: v }));
+                    setFormError('');
+                  }}
+                  placeholder="e.g. Verma Traders"
+                  autoFocus
+                />
+              </Field>
+              <Field label="Contact Number">
+                <Input
+                  value={form.contact}
+                  onChangeText={(v) => setForm((f) => ({ ...f, contact: v }))}
+                  placeholder="+91 98765 43210"
+                  keyboardType="phone-pad"
+                />
+              </Field>
+              <Field label="Location / Address">
+                <Input
+                  value={form.address}
+                  onChangeText={(v) => setForm((f) => ({ ...f, address: v }))}
+                  placeholder="Shop, street, city"
+                />
+              </Field>
+              <Field
+                label="Opening Balance"
+                hint="Amount already owed by the customer before using this ledger."
+              >
+                <Input
+                  value={form.openingBalance}
+                  onChangeText={(v) =>
+                    setForm((f) => ({ ...f, openingBalance: v }))
+                  }
+                  keyboardType="numeric"
+                  placeholder="0"
+                />
+              </Field>
+              <Field label="Notes">
+                <Input
+                  value={form.notes}
+                  onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))}
+                  placeholder="Billing preferences, GST details…"
+                  multiline
+                />
+              </Field>
+              <Button label="Save Customer" onPress={submit} />
+              <Button
+                label="Cancel"
+                variant="ghost"
+                onPress={() => setAddOpen(false)}
+                style={{ marginTop: spacing.sm }}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  kicker: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+  },
+  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginTop: 2 },
+  subtitle: { color: colors.textMuted, fontSize: 13, marginTop: 6 },
+  toolbar: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    minHeight: 20,
+    padding: 0,
+    paddingVertical: 12,
+  },
+  sortRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
+  sortChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sortChipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  sortChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+  sortChipTextActive: { color: '#BFDBFE' },
+  listContent: { padding: spacing.lg, paddingBottom: 110 },
+  deleteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: spacing.md,
+    marginTop: -4,
+    paddingLeft: spacing.xs,
+  },
+  deleteText: { color: colors.textFaint, fontSize: 12 },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.xl,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+  },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg * 1.5,
+    borderTopRightRadius: radius.lg * 1.5,
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+    maxHeight: '88%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  modalTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
+});
