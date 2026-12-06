@@ -1,6 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Phone, Pin, Plus, StickyNote, Trash2 } from 'lucide-react-native';
-import React, { useMemo } from 'react';
+import {
+  ArrowLeft,
+  Phone,
+  Pin,
+  Plus,
+  Share2,
+  StickyNote,
+  Trash2,
+} from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,22 +17,35 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ShareSheet } from '@/components/ShareSheet';
 import { TransactionRow } from '@/components/TransactionRow';
 import { Button, Card, EmptyState, LoadingState } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
 import { currency, formatDate } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
+import { buildCustomerStatement } from '@/lib/statement';
 
 export default function CustomerLedgerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { ready, customers, entriesFor, totalsFor, deleteEntry } = useLedger();
+  const [shareOpen, setShareOpen] = useState(false);
 
   const customer = customers.find((c) => c.id === id);
   const entries = useMemo(() => (customer ? entriesFor(customer.id) : []), [
     customer,
     entriesFor,
   ]);
+
+  const statement = useMemo(() => {
+    if (!customer) return '';
+    return buildCustomerStatement({
+      customer,
+      totals: totalsFor(customer.id),
+      entries: entriesFor(customer.id),
+      recentCount: 10,
+    });
+  }, [customer, totalsFor, entriesFor]);
 
   if (!ready) {
     return (
@@ -109,6 +130,17 @@ export default function CustomerLedgerScreen() {
         </Card>
 
         <View style={styles.actionRow}>
+          <Pressable
+            onPress={() => setShareOpen(true)}
+            style={styles.shareBtn}
+            accessibilityRole="button"
+          >
+            <Share2 color={colors.accent} size={16} />
+            <Text style={styles.shareBtnText}>Share Statement</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.actionRow}>
           <Button
             label="+ Add Entry"
             onPress={() =>
@@ -189,6 +221,13 @@ export default function CustomerLedgerScreen() {
           ))
         )}
       </ScrollView>
+
+      <ShareSheet
+        visible={shareOpen}
+        title={`Statement — ${customer.name}`}
+        message={statement}
+        onClose={() => setShareOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -256,6 +295,19 @@ const styles = StyleSheet.create({
   balanceStatLabel: { color: colors.textFaint, fontSize: 11, textTransform: 'uppercase', fontWeight: '700' },
   balanceStatValue: { color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 4 },
   actionRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    paddingHorizontal: spacing.lg,
+  },
+  shareBtnText: { color: colors.accent, fontWeight: '700', fontSize: 15 },
   infoCard: { marginBottom: spacing.lg },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6 },
   infoValue: { color: colors.text, fontSize: 13, flex: 1 },

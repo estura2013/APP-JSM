@@ -1,12 +1,24 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, Download, Share2 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Card, EmptyState, SectionTitle } from '@/components/ui';
+import { ShareSheet } from '@/components/ShareSheet';
+import { Badge, Button, Card, EmptyState, Field, Input, SectionTitle } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
+import { csvFileName, entriesToCsv, exportCsv } from '@/lib/csv';
+import {
+  buildRange,
+  DateRange,
+  describeRange,
+  isValidISODate,
+  isWithinRange,
+  RangeKey,
+  toISODate,
+} from '@/lib/dateRange';
 import { currency, formatDate } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
+import { buildCustomerStatement, buildLedgerSummary } from '@/lib/statement';
 import {
   customerTotals,
   paymentAmountOf,
@@ -14,29 +26,48 @@ import {
   unpaidAmountOf,
 } from '@/lib/ledgerMath';
 
-type Range = 'month' | 'quarter' | 'all';
-
-const RANGES: { key: Range; label: string }[] = [
+const RANGES: { key: RangeKey; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: 'This Week' },
   { key: 'month', label: 'This Month' },
-  { key: 'quarter', label: 'Last 90 Days' },
+  { key: 'custom', label: 'Custom' },
   { key: 'all', label: 'All Time' },
 ];
-
-const withinRange = (date: string, range: Range) => {
-  if (range === 'all') return true;
-  const d = new Date(`${date}T00:00:00`).getTime();
-  const now = Date.now();
-  const days = range === 'month' ? 30 : 90;
-  return now - d <= days * 86400000;
-};
 
 export default function ReportsScreen() {
   const router = useRouter();
   const { ready, entries, customers, balanceFor, resetData } = useLedger();
-  const [range, setRange] = useState<Range>('month');
+  const [rangeKey, setRangeKey] = useState<RangeKey>('month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+  const [customerShare, setCustomerShare] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+
+  const range: DateRange = useMemo(
+    () => buildRange(rangeKey, customFrom || undefined, customTo || undefined),
+    [rangeKey, customFrom, customTo],
+  );
+
+  const customFromValid = isValidISODate(customFrom);
+  const customToValid = isValidISODate(customTo);
+  const customOrdered = customFrom <= customTo;
+
+  const customReady =
+    rangeKey !== 'custom' || (customFromValid && customToValid && customOrdered);
+
+  const customError =
+    rangeKey === 'custom' &&
+    (!customFromValid || !customToValid || !customOrdered);
 
   const report = useMemo(() => {
-    const scoped = entries.filter((e) => withinRange(e.date, range));
+    const scoped = customReady
+      ? entries.filter((e) => isWithinRange(e.date, range))
+      : [];
     const sales = scoped.reduce((s, e) => s + saleAmountOf(e), 0);
     const payments = scoped.reduce((s, e) => s + paymentAmountOf(e), 0);
     const unpaid = scoped.reduce((s, e) => s + unpaidAmountOf(e), 0);
@@ -62,6 +93,12 @@ export default function ReportsScreen() {
           due: Math.max(0, allTotals.balance),
           sales: scopedTotals.sales,
           payments: scopedTotals.payments,
+          statement: buildCustomerStatement({
+            customer: c,
+            totals: allTotals,
+            entries: entries.filter((e) => e.customerId === c.id),
+            recentCount: 10,
+          }),
         };
       })
       .sort((a, b) => b.due - a.due);
@@ -94,7 +131,51 @@ export default function ReportsScreen() {
       maxMonth,
       collectionRate: sales > 0 ? Math.round((payments / sales) * 100) : 0,
     };
-  }, [entries, customers, balanceFor, range]);
+  }, [entries, customers, balanceFor, range, customReady]);
+
+  const totalDue = report.byCustomer.reduce((s, c) => s + c.due, 0);
+
+  const summary = useMemo(
+    () =>
+      buildLedgerSummary({
+        label: describeRange(range),
+        sales: report.sales,
+        payments: report.payments,
+        unpaid: report.unpaid,
+        outstanding: totalDue,
+        customers: report.byCustomer.map((c) => ({
+          name: c.customer.name,
+          due: c.due,
+        })),
+        entries: report.scoped,
+      }),
+    [range, report, totalDue],
+  );
+
+  const handleExport = async () => {
+    if (report.scoped.length === 0) {
+      setExportStatus('No transactions to export in this range');
+      return;
+    }
+    setExporting(true);
+    setExportStatus(null);
+    try {
+      const csv = entriesToCsv(report.scoped, customers);
+      const fileName = csvFileName(describeRange(range));
+      const outcome = await exportCsv({ csv, fileName });
+      setExportStatus(
+        outcome === 'downloaded'
+          ? `Downloaded ${fileName}`
+          : outcome === 'shared'
+            ? `Shared ${fileName}`
+            : `Saved ${fileName} to files`,
+      );
+    } catch {
+      setExportStatus('Could not export CSV. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   if (!ready) {
     return (
@@ -103,8 +184,6 @@ export default function ReportsScreen() {
       </SafeAreaView>
     );
   }
-
-  const totalDue = report.byCustomer.reduce((s, c) => s + c.due, 0);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -118,13 +197,19 @@ export default function ReportsScreen() {
           {RANGES.map((r) => (
             <Pressable
               key={r.key}
-              onPress={() => setRange(r.key)}
-              style={[styles.rangeChip, range === r.key && styles.rangeChipActive]}
+              onPress={() => {
+                setRangeKey(r.key);
+                setExportStatus(null);
+              }}
+              style={[
+                styles.rangeChip,
+                rangeKey === r.key && styles.rangeChipActive,
+              ]}
             >
               <Text
                 style={[
                   styles.rangeChipText,
-                  range === r.key && styles.rangeChipTextActive,
+                  rangeKey === r.key && styles.rangeChipTextActive,
                 ]}
               >
                 {r.label}
@@ -132,6 +217,98 @@ export default function ReportsScreen() {
             </Pressable>
           ))}
         </View>
+
+        {rangeKey === 'custom' ? (
+          <Card style={styles.customCard}>
+            <Text style={styles.customTitle}>Custom Range</Text>
+            <View style={styles.customRow}>
+              <View style={{ flex: 1 }}>
+                <Field label="From">
+                  <Input
+                    value={customFrom}
+                    onChangeText={setCustomFrom}
+                    placeholder="YYYY-MM-DD"
+                    keyboardType="numbers-and-punctuation"
+                  />
+                </Field>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field label="To">
+                  <Input
+                    value={customTo}
+                    onChangeText={setCustomTo}
+                    placeholder="YYYY-MM-DD"
+                    keyboardType="numbers-and-punctuation"
+                  />
+                </Field>
+              </View>
+            </View>
+            {customError ? (
+              <Text style={styles.customError}>
+                Enter both dates as YYYY-MM-DD, with From on or before To.
+              </Text>
+            ) : (
+              <Text style={styles.customHint}>
+                Showing {describeRange(range)} · {report.scoped.length}{' '}
+                {report.scoped.length === 1 ? 'entry' : 'entries'}
+              </Text>
+            )}
+            <View style={styles.quickRow}>
+              {[
+                { label: 'Last 7 days', days: 7 },
+                { label: 'Last 30 days', days: 30 },
+                { label: 'Last 90 days', days: 90 },
+              ].map((q) => (
+                <Pressable
+                  key={q.days}
+                  style={styles.quickChip}
+                  onPress={() => {
+                    const to = new Date();
+                    const from = new Date();
+                    from.setDate(from.getDate() - (q.days - 1));
+                    setCustomFrom(toISODate(from));
+                    setCustomTo(toISODate(to));
+                  }}
+                >
+                  <Text style={styles.quickChipText}>{q.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+        ) : null}
+
+        <View style={styles.toolbarRow}>
+          <View style={styles.rangeSummary}>
+            <Text style={styles.rangeSummaryLabel}>Showing</Text>
+            <Text style={styles.rangeSummaryValue}>{describeRange(range)}</Text>
+            <Text style={styles.rangeSummaryMeta}>
+              {report.scoped.length}{' '}
+              {report.scoped.length === 1 ? 'transaction' : 'transactions'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.actionRow}>
+          <Button
+            label={exporting ? 'Exporting…' : 'Export CSV'}
+            variant="secondary"
+            loading={exporting}
+            onPress={handleExport}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="Share Statement"
+            onPress={() => setShareOpen(true)}
+            style={{ flex: 1 }}
+          />
+        </View>
+
+        {exportStatus ? (
+          <View style={styles.statusRow}>
+            <Download color={colors.accent} size={14} />
+            <Text style={styles.statusText}>{exportStatus}</Text>
+          </View>
+        ) : null}
 
         {report.scoped.length === 0 ? (
           <Card>
@@ -306,6 +483,18 @@ export default function ReportsScreen() {
                   </Text>
                   <Text style={styles.customerMeta}>{row.due > 0 ? 'Due' : 'Settled'}</Text>
                 </View>
+                <Pressable
+                  onPress={() =>
+                    setCustomerShare({
+                      title: `Statement — ${row.customer.name}`,
+                      message: row.statement,
+                    })
+                  }
+                  hitSlop={8}
+                  style={styles.rowShare}
+                >
+                  <Share2 color={colors.accent} size={16} />
+                </Pressable>
                 <ChevronRight color={colors.textFaint} size={16} />
               </Pressable>
             ))}
@@ -337,6 +526,20 @@ export default function ReportsScreen() {
           </>
         )}
       </ScrollView>
+
+      <ShareSheet
+        visible={shareOpen}
+        title="Ledger Statement"
+        message={summary}
+        onClose={() => setShareOpen(false)}
+      />
+
+      <ShareSheet
+        visible={customerShare !== null}
+        title={customerShare?.title ?? 'Statement'}
+        message={customerShare?.message ?? ''}
+        onClose={() => setCustomerShare(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -353,9 +556,14 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   title: { color: colors.text, fontSize: 26, fontWeight: '800', marginTop: 2 },
-  rangeRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  rangeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+    flexWrap: 'wrap',
+  },
   rangeChip: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     paddingVertical: 9,
     borderRadius: radius.pill,
@@ -366,6 +574,52 @@ const styles = StyleSheet.create({
   rangeChipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   rangeChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
   rangeChipTextActive: { color: '#BFDBFE' },
+  customCard: { marginBottom: spacing.lg },
+  customTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: spacing.md,
+  },
+  customRow: { flexDirection: 'row', gap: spacing.md },
+  customError: { color: colors.danger, fontSize: 12, marginBottom: spacing.md },
+  customHint: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md },
+  quickRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  quickChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  quickChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+  toolbarRow: { marginBottom: spacing.md },
+  rangeSummary: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  rangeSummaryLabel: {
+    color: colors.textFaint,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  rangeSummaryValue: { color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 4 },
+  rangeSummaryMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  actionRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: -spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  statusText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg },
   tile: {
     width: '47%',
@@ -443,6 +697,14 @@ const styles = StyleSheet.create({
   customerName: { color: colors.text, fontWeight: '700', fontSize: 14 },
   customerMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   customerDue: { fontSize: 15, fontWeight: '800' },
+  rowShare: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+  },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
