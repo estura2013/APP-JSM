@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Plus, Search, Trash2, X } from 'lucide-react-native';
+import { Filter, Plus, Search, Trash2, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -18,6 +18,13 @@ import { currency } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
 
 type SortKey = 'due' | 'name' | 'recent';
+type FilterKey = 'all' | 'due' | 'settled';
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'due', label: 'Balance Due' },
+  { key: 'settled', label: 'Settled' },
+];
 
 const SORTS: { key: SortKey; label: string }[] = [
   { key: 'due', label: 'Due (high → low)' },
@@ -32,6 +39,8 @@ export default function CustomersScreen() {
 
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('due');
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -51,6 +60,12 @@ export default function CustomersScreen() {
         c.contact.toLowerCase().includes(term) ||
         c.address.toLowerCase().includes(term),
     );
+    result = result.filter((c) => {
+      const balance = balanceFor(c.id);
+      if (filter === 'due') return balance > 0;
+      if (filter === 'settled') return balance <= 0;
+      return true;
+    });
     result = [...result].sort((a, b) => {
       if (sort === 'name') return a.name.localeCompare(b.name);
       if (sort === 'recent') {
@@ -63,12 +78,14 @@ export default function CustomersScreen() {
       return balanceFor(b.id) - balanceFor(a.id);
     });
     return result;
-  }, [customers, entries, search, sort, balanceFor]);
+  }, [customers, entries, search, sort, filter, balanceFor]);
 
   const totals = useMemo(() => {
     const due = customers.reduce((s, c) => s + Math.max(0, balanceFor(c.id)), 0);
     const credit = customers.reduce((s, c) => s + Math.max(0, -balanceFor(c.id)), 0);
-    return { due, credit };
+    const dueCount = customers.filter((c) => balanceFor(c.id) > 0).length;
+    const settledCount = customers.length - dueCount;
+    return { due, credit, dueCount, settledCount };
   }, [customers, balanceFor]);
 
   const submit = () => {
@@ -120,6 +137,81 @@ export default function CustomersScreen() {
             </Pressable>
           ) : null}
         </View>
+        <View style={styles.filterRow}>
+          <Pressable
+            onPress={() => setFilterOpen((v) => !v)}
+            style={styles.filterToggle}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: filterOpen }}
+          >
+            <Filter
+              color={filter === 'all' ? colors.textMuted : colors.accent}
+              size={15}
+            />
+            <Text
+              style={[
+                styles.filterToggleText,
+                filter !== 'all' && styles.filterToggleTextActive,
+              ]}
+            >
+              {FILTERS.find((f) => f.key === filter)?.label}
+            </Text>
+          </Pressable>
+
+          {filterOpen ? (
+          <View style={styles.filterChips}>
+            {FILTERS.map((f) => {
+              const active = filter === f.key;
+              const count =
+                f.key === 'all'
+                  ? customers.length
+                  : f.key === 'due'
+                    ? totals.dueCount
+                    : totals.settledCount;
+              return (
+                <Pressable
+                  key={f.key}
+                  onPress={() => {
+                    setFilter(f.key);
+                    setFilterOpen(false);
+                  }}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      active && styles.filterChipTextActive,
+                    ]}
+                  >
+                    {f.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.filterChipCount,
+                      active && styles.filterChipTextActive,
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          ) : null}
+        </View>
+
+        {filter !== 'all' ? (
+          <View style={styles.activeFilterRow}>
+            <Text style={styles.activeFilterText}>
+              Showing {FILTERS.find((f) => f.key === filter)?.label.toLowerCase()} ·{' '}
+              {list.length} {list.length === 1 ? 'customer' : 'customers'}
+            </Text>
+            <Pressable onPress={() => setFilter('all')} hitSlop={8}>
+              <Text style={styles.activeFilterClear}>Clear</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         <View style={styles.sortRow}>
           {SORTS.map((s) => (
             <Pressable
@@ -170,15 +262,33 @@ export default function CustomersScreen() {
         ListEmptyComponent={
           <Card>
             <EmptyState
-              title={search ? 'No matches found' : 'No customers yet'}
+              title={
+                search
+                  ? 'No matches found'
+                  : filter === 'due'
+                    ? 'No pending balances'
+                    : filter === 'settled'
+                      ? 'No settled accounts'
+                      : 'No customers yet'
+              }
               message={
                 search
                   ? `Nothing matches “${search}”. Try a different search.`
-                  : 'Add your first customer to start tracking sales and payments.'
+                  : filter === 'due'
+                    ? 'Every customer account is fully settled right now.'
+                    : filter === 'settled'
+                      ? 'No customer has a zero outstanding balance yet.'
+                      : 'Add your first customer to start tracking sales and payments.'
               }
               action={
                 search ? (
                   <Button label="Clear search" variant="secondary" onPress={() => setSearch('')} />
+                ) : filter !== 'all' ? (
+                  <Button
+                    label="Show all customers"
+                    variant="secondary"
+                    onPress={() => setFilter('all')}
+                  />
                 ) : (
                   <Button label="Add customer" onPress={() => setAddOpen(true)} />
                 )
@@ -295,6 +405,55 @@ const styles = StyleSheet.create({
     padding: 0,
     paddingVertical: 12,
   },
+  filterRow: { marginTop: spacing.md },
+  filterToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filterToggleText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  filterToggleTextActive: { color: colors.accent },
+  filterChips: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  activeFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentSoft,
+  },
+  activeFilterText: { color: '#BFDBFE', fontSize: 12, fontWeight: '600' },
+  activeFilterClear: { color: colors.white, fontSize: 12, fontWeight: '800' },
+  filterChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filterChipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  filterChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  filterChipTextActive: { color: '#BFDBFE' },
+  filterChipCount: { color: colors.textFaint, fontSize: 11, fontWeight: '700' },
   sortRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
   sortChip: {
     paddingHorizontal: spacing.md,

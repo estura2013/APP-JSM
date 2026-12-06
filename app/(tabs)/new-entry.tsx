@@ -30,7 +30,7 @@ import { PaymentMode, TransactionType } from '@/lib/types';
 export default function NewEntryScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ type?: string; customerId?: string }>();
-  const { ready, customers, addEntry, addCustomer } = useLedger();
+  const { ready, customers, addEntry, addCustomer, balanceFor } = useLedger();
 
   const [type, setType] = useState<TransactionType>(
     params.type === 'payment' ? 'payment' : 'sale',
@@ -71,6 +71,12 @@ export default function NewEntryScreen() {
   }, [params.customerId, params.type]);
 
   const selectedCustomer = customers.find((c) => c.id === customerId);
+
+  const preview = useMemo(() => {
+    const current = selectedCustomer ? balanceFor(selectedCustomer.id) : 0;
+    const delta = type === 'payment' ? -effectiveAmount : effectiveAmount;
+    return { current, after: current + delta };
+  }, [selectedCustomer, balanceFor, type, effectiveAmount]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -259,6 +265,20 @@ export default function NewEntryScreen() {
               </View>
             ) : null}
 
+            {type === 'sale' ? (
+              <View style={styles.calcStrip}>
+                <Text style={styles.calcText}>
+                  {quantity || '0'} × {unitPrice || '0'} ={' '}
+                  <Text style={styles.calcResult}>{currency(effectiveAmount)}</Text>
+                </Text>
+                <Text style={styles.calcHint}>
+                  {amountTouched
+                    ? 'Manually overridden — edit quantity or unit price to recalculate'
+                    : 'Updates automatically as you type'}
+                </Text>
+              </View>
+            ) : null}
+
             <Field
               label={type === 'payment' ? 'Amount Received' : 'Total Amount'}
               error={errors.amount}
@@ -272,7 +292,9 @@ export default function NewEntryScreen() {
                 value={
                   type === 'payment'
                     ? amount
-                    : String(effectiveAmount || 0)
+                    : amountTouched
+                      ? amount
+                      : String(effectiveAmount || 0)
                 }
                 onChangeText={(v) => {
                   setAmountTouched(true);
@@ -282,6 +304,36 @@ export default function NewEntryScreen() {
                 placeholder="0"
               />
             </Field>
+
+            {selectedCustomer ? (
+              <View style={styles.balancePreview}>
+                <View style={styles.balancePreviewCol}>
+                  <Text style={styles.balancePreviewLabel}>Current balance</Text>
+                  <Text
+                    style={[
+                      styles.balancePreviewValue,
+                      { color: preview.current > 0 ? colors.red : colors.green },
+                    ]}
+                  >
+                    {currency(Math.abs(preview.current))}
+                  </Text>
+                </View>
+                <View style={styles.balancePreviewArrow}>
+                  <Text style={styles.balancePreviewArrowText}>→</Text>
+                </View>
+                <View style={styles.balancePreviewCol}>
+                  <Text style={styles.balancePreviewLabel}>After this entry</Text>
+                  <Text
+                    style={[
+                      styles.balancePreviewValue,
+                      { color: preview.after > 0 ? colors.red : colors.green },
+                    ]}
+                  >
+                    {currency(Math.abs(preview.after))}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
 
             <Field label="Payment Mode">
               <Segmented
@@ -466,6 +518,38 @@ const styles = StyleSheet.create({
   pickerName: { color: colors.text, fontWeight: '700', fontSize: 14 },
   pickerMeta: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
   pickerPlaceholder: { color: colors.textFaint, fontSize: 15, flex: 1 },
+  calcStrip: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  calcText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
+  calcResult: { color: colors.text, fontWeight: '800' },
+  calcHint: { color: colors.textFaint, fontSize: 11, marginTop: 4 },
+  balancePreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  balancePreviewCol: { flex: 1 },
+  balancePreviewLabel: {
+    color: colors.textFaint,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  balancePreviewValue: { fontSize: 16, fontWeight: '800', marginTop: 4 },
+  balancePreviewArrow: { paddingHorizontal: spacing.sm },
+  balancePreviewArrowText: { color: colors.textFaint, fontSize: 16, fontWeight: '700' },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',

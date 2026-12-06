@@ -7,6 +7,12 @@ import { Badge, Card, EmptyState, SectionTitle } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
 import { currency, formatDate } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
+import {
+  customerTotals,
+  paymentAmountOf,
+  saleAmountOf,
+  unpaidAmountOf,
+} from '@/lib/ledgerMath';
 
 type Range = 'month' | 'quarter' | 'all';
 
@@ -31,15 +37,9 @@ export default function ReportsScreen() {
 
   const report = useMemo(() => {
     const scoped = entries.filter((e) => withinRange(e.date, range));
-    const sales = scoped
-      .filter((e) => e.type === 'sale')
-      .reduce((s, e) => s + e.amount, 0);
-    const payments = scoped
-      .filter((e) => e.type === 'payment')
-      .reduce((s, e) => s + e.amount, 0);
-    const unpaid = scoped
-      .filter((e) => e.type === 'sale' && e.paymentMode === 'credit')
-      .reduce((s, e) => s + e.amount, 0);
+    const sales = scoped.reduce((s, e) => s + saleAmountOf(e), 0);
+    const payments = scoped.reduce((s, e) => s + paymentAmountOf(e), 0);
+    const unpaid = scoped.reduce((s, e) => s + unpaidAmountOf(e), 0);
     const paidAtSale = scoped
       .filter((e) => e.type === 'sale' && e.paymentMode !== 'credit')
       .reduce((s, e) => s + e.amount, 0);
@@ -49,21 +49,21 @@ export default function ReportsScreen() {
       mode: m,
       total: scoped
         .filter((e) => e.paymentMode === m)
-        .reduce((s, e) => s + e.amount, 0),
+        .reduce((s, e) => s + saleAmountOf(e), 0),
       count: scoped.filter((e) => e.paymentMode === m).length,
     }));
 
     const byCustomer = customers
-      .map((c) => ({
-        customer: c,
-        due: Math.max(0, balanceFor(c.id)),
-        sales: scoped
-          .filter((e) => e.customerId === c.id && e.type === 'sale')
-          .reduce((s, e) => s + e.amount, 0),
-        payments: scoped
-          .filter((e) => e.customerId === c.id && e.type === 'payment')
-          .reduce((s, e) => s + e.amount, 0),
-      }))
+      .map((c) => {
+        const scopedTotals = customerTotals(c, scoped);
+        const allTotals = customerTotals(c, entries);
+        return {
+          customer: c,
+          due: Math.max(0, allTotals.balance),
+          sales: scopedTotals.sales,
+          payments: scopedTotals.payments,
+        };
+      })
       .sort((a, b) => b.due - a.due);
 
     const months = Array.from({ length: 6 }, (_, i) => {
@@ -73,11 +73,11 @@ export default function ReportsScreen() {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const label = d.toLocaleDateString('en-IN', { month: 'short' });
       const salesAmt = entries
-        .filter((e) => e.type === 'sale' && e.date.startsWith(key))
-        .reduce((s, e) => s + e.amount, 0);
+        .filter((e) => e.date.startsWith(key))
+        .reduce((s, e) => s + saleAmountOf(e), 0);
       const payAmt = entries
-        .filter((e) => e.type === 'payment' && e.date.startsWith(key))
-        .reduce((s, e) => s + e.amount, 0);
+        .filter((e) => e.date.startsWith(key))
+        .reduce((s, e) => s + paymentAmountOf(e), 0);
       return { key, label, sales: salesAmt, payments: payAmt };
     });
     const maxMonth = Math.max(1, ...months.map((m) => Math.max(m.sales, m.payments)));

@@ -20,6 +20,7 @@ import {
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
 import { currency, isSameMonth } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
+import { paymentAmountOf, saleAmountOf } from '@/lib/ledgerMath';
 
 function StatCard({
   label,
@@ -53,10 +54,10 @@ export default function DashboardScreen() {
   const stats = useMemo(() => {
     const monthSales = entries
       .filter((e) => e.type === 'sale' && isSameMonth(e.date))
-      .reduce((s, e) => s + e.amount, 0);
+      .reduce((s, e) => s + saleAmountOf(e), 0);
     const monthPayments = entries
-      .filter((e) => e.type === 'payment' && isSameMonth(e.date))
-      .reduce((s, e) => s + e.amount, 0);
+      .filter((e) => isSameMonth(e.date))
+      .reduce((s, e) => s + paymentAmountOf(e), 0);
     const totalDue = customers.reduce((s, c) => s + Math.max(0, balanceFor(c.id)), 0);
     return { monthSales, monthPayments, totalDue };
   }, [entries, customers, balanceFor]);
@@ -112,7 +113,7 @@ export default function DashboardScreen() {
             label="Payments Received"
             value={currency(stats.monthPayments)}
             tone="green"
-            caption="Received this month"
+            caption="Received this month, incl. sales settled at billing"
           />
           <StatCard
             label="Pending Receivable"

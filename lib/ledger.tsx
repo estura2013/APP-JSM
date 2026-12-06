@@ -7,6 +7,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { customerTotals, CustomerTotals } from './ledgerMath';
 import { Customer, LedgerEntry, LedgerState } from './types';
 
 const STORAGE_KEY = 'sales-ledger-state-v1';
@@ -236,6 +237,7 @@ interface LedgerContextValue {
   deleteEntry: (id: string) => void;
   resetData: () => void;
   balanceFor: (customerId: string) => number;
+  totalsFor: (customerId: string) => CustomerTotals;
   entriesFor: (customerId: string) => LedgerEntry[];
 }
 
@@ -320,16 +322,18 @@ export function LedgerProvider({ children }: { children: React.ReactNode }) {
     [state.entries],
   );
 
-  const balanceFor = useCallback(
-    (customerId: string) => {
-      const customer = state.customers.find((c) => c.id === customerId);
-      if (!customer) return 0;
-      const total = state.entries
-        .filter((e) => e.customerId === customerId)
-        .reduce((sum, e) => sum + (e.type === 'sale' ? e.amount : -e.amount), 0);
-      return customer.openingBalance + total;
-    },
+  const totalsFor = useCallback(
+    (customerId: string) =>
+      customerTotals(
+        state.customers.find((c) => c.id === customerId),
+        state.entries,
+      ),
     [state.customers, state.entries],
+  );
+
+  const balanceFor = useCallback(
+    (customerId: string) => totalsFor(customerId).balance,
+    [totalsFor],
   );
 
   const value = useMemo(
@@ -345,6 +349,7 @@ export function LedgerProvider({ children }: { children: React.ReactNode }) {
       deleteEntry,
       resetData,
       balanceFor,
+      totalsFor,
       entriesFor,
     }),
     [
@@ -359,6 +364,7 @@ export function LedgerProvider({ children }: { children: React.ReactNode }) {
       deleteEntry,
       resetData,
       balanceFor,
+      totalsFor,
       entriesFor,
     ],
   );

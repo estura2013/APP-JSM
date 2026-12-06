@@ -18,7 +18,7 @@ import { useLedger } from '@/lib/ledger';
 export default function CustomerLedgerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { ready, customers, entriesFor, balanceFor, deleteEntry } = useLedger();
+  const { ready, customers, entriesFor, totalsFor, deleteEntry } = useLedger();
 
   const customer = customers.find((c) => c.id === id);
   const entries = useMemo(() => (customer ? entriesFor(customer.id) : []), [
@@ -46,13 +46,10 @@ export default function CustomerLedgerScreen() {
     );
   }
 
-  const balance = balanceFor(customer.id);
-  const totalSales = entries
-    .filter((e) => e.type === 'sale')
-    .reduce((s, e) => s + e.amount, 0);
-  const totalPayments = entries
-    .filter((e) => e.type === 'payment')
-    .reduce((s, e) => s + e.amount, 0);
+  const totals = totalsFor(customer.id);
+  const balance = totals.balance;
+  const totalSales = totals.sales;
+  const totalPayments = totals.payments;
   const settled = balance <= 0;
 
   return (
@@ -84,19 +81,26 @@ export default function CustomerLedgerScreen() {
           <Text style={styles.balanceCaption}>
             {settled
               ? 'Account is settled — no amount pending.'
-              : `Outstanding on ${customer.name}. Opening ${currency(
-                  customer.openingBalance,
-                )}.`}
+              : 'Outstanding on this customer.'}
+            <Text style={styles.balanceFormula}>
+              {currency(totals.opening)} + {currency(totalSales)} −{' '}
+              {currency(totalPayments)} = {currency(balance)}
+            </Text>
           </Text>
 
           <View style={styles.balanceStats}>
+            <View style={styles.balanceStat}>
+              <Text style={styles.balanceStatLabel}>Opening</Text>
+              <Text style={styles.balanceStatValue}>{currency(totals.opening)}</Text>
+            </View>
+            <View style={styles.balanceStatDivider} />
             <View style={styles.balanceStat}>
               <Text style={styles.balanceStatLabel}>Total Sales</Text>
               <Text style={styles.balanceStatValue}>{currency(totalSales)}</Text>
             </View>
             <View style={styles.balanceStatDivider} />
             <View style={styles.balanceStat}>
-              <Text style={styles.balanceStatLabel}>Received</Text>
+              <Text style={styles.balanceStatLabel}>Payments</Text>
               <Text style={[styles.balanceStatValue, { color: colors.green }]}>
                 {currency(totalPayments)}
               </Text>
@@ -228,6 +232,12 @@ const styles = StyleSheet.create({
   },
   balanceValue: { fontSize: 34, fontWeight: '800', marginTop: 6 },
   balanceCaption: { color: colors.textMuted, fontSize: 12, marginTop: 6, lineHeight: 18 },
+  balanceFormula: {
+    color: colors.textFaint,
+    fontSize: 11,
+    marginTop: 6,
+    fontWeight: '600',
+  },
   balanceStats: {
     flexDirection: 'row',
     alignItems: 'center',

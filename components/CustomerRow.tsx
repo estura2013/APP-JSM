@@ -13,7 +13,8 @@ export function CustomerRow({
   balance: number;
   onPress: () => void;
 }) {
-  const settled = balance <= 0;
+  const due = balance > 0;
+  const advance = balance < 0;
   return (
     <Pressable
       onPress={onPress}
@@ -38,12 +39,14 @@ export function CustomerRow({
         <Text
           style={[
             styles.balance,
-            { color: settled ? colors.green : colors.red },
+            { color: due ? colors.red : colors.green },
           ]}
         >
           {currency(Math.abs(balance))}
         </Text>
-        <Text style={styles.balanceLabel}>{settled ? 'Settled' : 'Due'}</Text>
+        <Text style={styles.balanceLabel}>
+          {due ? 'Due' : advance ? 'In advance' : 'Settled'}
+        </Text>
       </View>
     </Pressable>
   );
