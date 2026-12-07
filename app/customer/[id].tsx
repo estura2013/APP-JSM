@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Phone,
   Pin,
-  Plus,
   Share2,
   StickyNote,
   Trash2,
@@ -17,35 +16,38 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ShareSheet } from '@/components/ShareSheet';
-import { TransactionRow } from '@/components/TransactionRow';
 import { Button, Card, EmptyState, LoadingState } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
-import { currency, formatDate } from '@/lib/format';
+import { currency } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
-import { buildCustomerStatement } from '@/lib/statement';
+import { formatDateShort, buildCustomerStatement } from '@/lib/statement';
+import { LedgerEntry } from '@/lib/types';
 
 export default function CustomerLedgerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { ready, customers, entriesFor, totalsFor, deleteEntry } = useLedger();
+  const { ready, customers, statementFor, totalsFor, deleteEntry } = useLedger();
   const [shareOpen, setShareOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<LedgerEntry | null>(null);
 
   const customer = customers.find((c) => c.id === id);
-  const entries = useMemo(() => (customer ? entriesFor(customer.id) : []), [
-    customer,
-    entriesFor,
-  ]);
+
+  const rows = useMemo(
+    () => (customer ? statementFor(customer.id) : []),
+    [customer, statementFor],
+  );
 
   const statement = useMemo(() => {
     if (!customer) return '';
     return buildCustomerStatement({
       customer,
       totals: totalsFor(customer.id),
-      entries: entriesFor(customer.id),
+      entries: rows.map((r) => r.entry),
       recentCount: 10,
     });
-  }, [customer, totalsFor, entriesFor]);
+  }, [customer, totalsFor, rows]);
 
   if (!ready) {
     return (
@@ -69,19 +71,13 @@ export default function CustomerLedgerScreen() {
 
   const totals = totalsFor(customer.id);
   const balance = totals.balance;
-  const totalSales = totals.sales;
-  const totalPayments = totals.payments;
   const settled = balance <= 0;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={[styles.scroll, contentLayout]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            style={styles.backBtn}
-          >
+          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
             <ArrowLeft color={colors.text} size={20} />
           </Pressable>
           <Text style={styles.headerTitle} numberOfLines={1}>
@@ -92,20 +88,15 @@ export default function CustomerLedgerScreen() {
         <Card style={styles.balanceCard}>
           <Text style={styles.balanceLabel}>Net Balance Due</Text>
           <Text
-            style={[
-              styles.balanceValue,
-              { color: settled ? colors.green : colors.red },
-            ]}
+            style={[styles.balanceValue, { color: settled ? colors.green : colors.red }]}
           >
             {currency(Math.abs(balance))}
           </Text>
           <Text style={styles.balanceCaption}>
-            {settled
-              ? 'Account is settled — no amount pending.'
-              : 'Outstanding on this customer.'}
+            {settled ? 'Account is settled — no amount pending.' : 'Outstanding on this customer.'}
             <Text style={styles.balanceFormula}>
-              {currency(totals.opening)} + {currency(totalSales)} −{' '}
-              {currency(totalPayments)} = {currency(balance)}
+              {currency(totals.opening)} + {currency(totals.sales)} − {currency(totals.payments)} ={' '}
+              {currency(balance)}
             </Text>
           </Text>
 
@@ -117,13 +108,13 @@ export default function CustomerLedgerScreen() {
             <View style={styles.balanceStatDivider} />
             <View style={styles.balanceStat}>
               <Text style={styles.balanceStatLabel}>Total Sales</Text>
-              <Text style={styles.balanceStatValue}>{currency(totalSales)}</Text>
+              <Text style={styles.balanceStatValue}>{currency(totals.sales)}</Text>
             </View>
             <View style={styles.balanceStatDivider} />
             <View style={styles.balanceStat}>
-              <Text style={styles.balanceStatLabel}>Payments</Text>
+              <Text style={styles.balanceStatLabel}>Total Paid</Text>
               <Text style={[styles.balanceStatValue, { color: colors.green }]}>
-                {currency(totalPayments)}
+                {currency(totals.payments)}
               </Text>
             </View>
           </View>
@@ -151,17 +142,6 @@ export default function CustomerLedgerScreen() {
             }
             style={{ flex: 1 }}
           />
-          <Button
-            label="Add Payment"
-            variant="secondary"
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/new-entry',
-                params: { customerId: customer.id, type: 'payment' },
-              })
-            }
-            style={{ flex: 1 }}
-          />
         </View>
 
         <Card style={styles.infoCard}>
@@ -178,7 +158,7 @@ export default function CustomerLedgerScreen() {
         </Card>
 
         <Text style={styles.sectionTitle}>Statement</Text>
-        {entries.length === 0 ? (
+        {rows.length === 0 ? (
           <Card>
             <EmptyState
               title="No transactions yet"
@@ -197,28 +177,68 @@ export default function CustomerLedgerScreen() {
             />
           </Card>
         ) : (
-          entries.map((entry) => (
-            <View key={entry.id}>
-              <TransactionRow entry={entry} />
-              <View style={styles.entryMeta}>
-                <Text style={styles.entryMetaText}>
-                  {entry.quantity > 0
-                    ? `Qty ${entry.quantity} × ${currency(entry.unitPrice)}`
-                    : '—'}
-                  {'  ·  '}
-                  {formatDate(entry.date)}
+          <Card style={styles.tableCard}>
+            <View style={[styles.tableRow, styles.tableHead]}>
+              <Text style={[styles.th, styles.colDate]}>Date</Text>
+              <Text style={[styles.th, styles.colDesc]}>Description</Text>
+              <Text style={[styles.th, styles.colNum]}>Sale (+)</Text>
+              <Text style={[styles.th, styles.colNum]}>Paid (-)</Text>
+              <Text style={[styles.th, styles.colBal]}>Balance</Text>
+              <View style={styles.colAction} />
+            </View>
+
+            <View style={[styles.tableRow, styles.openingRow]}>
+              <Text style={[styles.tdMuted, styles.colDate]}>—</Text>
+              <Text style={[styles.tdMuted, styles.colDesc]}>Opening Balance</Text>
+              <Text style={[styles.tdMuted, styles.colNum]}>—</Text>
+              <Text style={[styles.tdMuted, styles.colNum]}>—</Text>
+              <Text style={[styles.tdStrong, styles.colBal]}>
+                {currency(customer.openingBalance)}
+              </Text>
+              <View style={styles.colAction} />
+            </View>
+
+            {rows.map(({ entry, sale, paid, runningBalance }) => (
+              <View key={entry.id} style={styles.tableRow}>
+                <Text style={[styles.tdMuted, styles.colDate]}>
+                  {formatDateShort(entry.date)}
+                </Text>
+                <View style={styles.colDesc}>
+                  <Text style={styles.tdDesc} numberOfLines={2}>
+                    {entry.description}
+                  </Text>
+                  {entry.remarks ? (
+                    <Text style={styles.tdRemark} numberOfLines={1}>
+                      {entry.remarks}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={[styles.tdSale, styles.colNum]}>
+                  {sale > 0 ? currency(sale) : '—'}
+                </Text>
+                <Text style={[styles.tdPaid, styles.colNum]}>
+                  {paid > 0 ? currency(paid) : '—'}
+                </Text>
+                <Text
+                  style={[
+                    styles.tdBal,
+                    styles.colBal,
+                    { color: runningBalance > 0 ? colors.red : colors.green },
+                  ]}
+                >
+                  {currency(runningBalance)}
                 </Text>
                 <Pressable
-                  onPress={() => deleteEntry(entry.id)}
+                  onPress={() => setPendingDelete(entry)}
                   hitSlop={8}
-                  style={styles.entryDelete}
+                  style={styles.colAction}
+                  accessibilityLabel="Delete entry"
                 >
-                  <Trash2 color={colors.textFaint} size={13} />
-                  <Text style={styles.entryDeleteText}>Delete</Text>
+                  <Trash2 color={colors.textFaint} size={14} />
                 </Pressable>
               </View>
-            </View>
-          ))
+            ))}
+          </Card>
         )}
       </ScrollView>
 
@@ -227,6 +247,28 @@ export default function CustomerLedgerScreen() {
         title={`Statement — ${customer.name}`}
         message={statement}
         onClose={() => setShareOpen(false)}
+      />
+
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title="Delete this entry?"
+        message={
+          pendingDelete
+            ? `"${pendingDelete.description}" on ${formatDateShort(
+                pendingDelete.date,
+              )} will be permanently removed and the balance recalculated.`
+            : ''
+        }
+        confirmLabel="Delete Entry"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          try {
+            await deleteEntry(pendingDelete.id);
+          } finally {
+            setPendingDelete(null);
+          }
+        }}
       />
     </SafeAreaView>
   );
@@ -271,12 +313,7 @@ const styles = StyleSheet.create({
   },
   balanceValue: { fontSize: 34, fontWeight: '800', marginTop: 6 },
   balanceCaption: { color: colors.textMuted, fontSize: 12, marginTop: 6, lineHeight: 18 },
-  balanceFormula: {
-    color: colors.textFaint,
-    fontSize: 11,
-    marginTop: 6,
-    fontWeight: '600',
-  },
+  balanceFormula: { color: colors.textFaint, fontSize: 11, marginTop: 6, fontWeight: '600' },
   balanceStats: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -306,27 +343,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.accent,
     paddingHorizontal: spacing.lg,
+    flex: 1,
   },
   shareBtnText: { color: colors.accent, fontWeight: '700', fontSize: 15 },
   infoCard: { marginBottom: spacing.lg },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6 },
   infoValue: { color: colors.text, fontSize: 13, flex: 1 },
   openingGlyph: { color: colors.textMuted, fontSize: 15, fontWeight: '700' },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: spacing.md,
-  },
-  entryMeta: {
+  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: spacing.md },
+  tableCard: { padding: 0, overflow: 'hidden' },
+  tableRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.xs,
-    marginTop: -spacing.xs,
-    marginBottom: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: 4,
   },
-  entryMetaText: { color: colors.textFaint, fontSize: 11 },
-  entryDelete: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  entryDeleteText: { color: colors.textFaint, fontSize: 11 },
+  tableHead: { backgroundColor: colors.surfaceAlt },
+  openingRow: { backgroundColor: colors.surfaceAlt },
+  th: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  colDate: { width: 52 },
+  colDesc: { flex: 1, minWidth: 0 },
+  colNum: { width: 62, textAlign: 'right' },
+  colBal: { width: 70, textAlign: 'right' },
+  colAction: { width: 24, alignItems: 'flex-end' },
+  tdMuted: { color: colors.textMuted, fontSize: 11 },
+  tdDesc: { color: colors.text, fontSize: 12, fontWeight: '600' },
+  tdRemark: { color: colors.textFaint, fontSize: 10, marginTop: 1 },
+  tdStrong: { color: colors.text, fontSize: 12, fontWeight: '800' },
+  tdSale: { color: colors.red, fontSize: 12, fontWeight: '700' },
+  tdPaid: { color: colors.green, fontSize: 12, fontWeight: '700' },
+  tdBal: { fontSize: 12, fontWeight: '800' },
 });

@@ -52,12 +52,9 @@ export default function DashboardScreen() {
   const { ready, entries, customers, balanceFor } = useLedger();
 
   const stats = useMemo(() => {
-    const monthSales = entries
-      .filter((e) => e.type === 'sale' && isSameMonth(e.date))
-      .reduce((s, e) => s + saleAmountOf(e), 0);
-    const monthPayments = entries
-      .filter((e) => isSameMonth(e.date))
-      .reduce((s, e) => s + paymentAmountOf(e), 0);
+    const monthEntries = entries.filter((e) => isSameMonth(e.date));
+    const monthSales = monthEntries.reduce((s, e) => s + saleAmountOf(e), 0);
+    const monthPayments = monthEntries.reduce((s, e) => s + paymentAmountOf(e), 0);
     const totalDue = customers.reduce((s, c) => s + Math.max(0, balanceFor(c.id)), 0);
     return { monthSales, monthPayments, totalDue };
   }, [entries, customers, balanceFor]);
@@ -89,7 +86,7 @@ export default function DashboardScreen() {
       >
         <View style={styles.header}>
           <View>
-            <Text style={styles.kicker}>Sales Ledger</Text>
+            <Text style={styles.kicker}>JSM Ledger</Text>
             <Text style={styles.title}>Dashboard</Text>
           </View>
           <Pressable
@@ -113,7 +110,7 @@ export default function DashboardScreen() {
             label="Payments Received"
             value={currency(stats.monthPayments)}
             tone="green"
-            caption="Received this month, incl. sales settled at billing"
+            caption="Received this month across all entries"
           />
           <StatCard
             label="Pending Receivable"

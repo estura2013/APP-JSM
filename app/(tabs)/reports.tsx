@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, Download, Share2 } from 'lucide-react-native';
+import { ChevronRight, Download, LogOut, Share2 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,9 +18,11 @@ import {
 } from '@/lib/dateRange';
 import { currency, formatDate } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
+import { authClient } from '@/lib/authClient';
 import { buildCustomerStatement, buildLedgerSummary } from '@/lib/statement';
 import {
   customerTotals,
+  entryKind,
   paymentAmountOf,
   saleAmountOf,
   unpaidAmountOf,
@@ -36,7 +38,8 @@ const RANGES: { key: RangeKey; label: string }[] = [
 
 export default function ReportsScreen() {
   const router = useRouter();
-  const { ready, entries, customers, balanceFor, resetData } = useLedger();
+  const { ready, entries, customers, balanceFor, refresh } = useLedger();
+  const { data: session } = authClient.useSession();
   const [rangeKey, setRangeKey] = useState<RangeKey>('month');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -71,17 +74,15 @@ export default function ReportsScreen() {
     const sales = scoped.reduce((s, e) => s + saleAmountOf(e), 0);
     const payments = scoped.reduce((s, e) => s + paymentAmountOf(e), 0);
     const unpaid = scoped.reduce((s, e) => s + unpaidAmountOf(e), 0);
-    const paidAtSale = scoped
-      .filter((e) => e.type === 'sale' && e.paymentMode !== 'credit')
-      .reduce((s, e) => s + e.amount, 0);
+    const netChange = sales - payments;
 
-    const modes = ['cash', 'upi', 'credit'] as const;
+    const modes = ['cash', 'upi', 'cheque'] as const;
     const modeTotals = modes.map((m) => ({
       mode: m,
       total: scoped
         .filter((e) => e.paymentMode === m)
-        .reduce((s, e) => s + saleAmountOf(e), 0),
-      count: scoped.filter((e) => e.paymentMode === m).length,
+        .reduce((s, e) => s + paymentAmountOf(e), 0),
+      count: scoped.filter((e) => e.paymentMode === m && paymentAmountOf(e) > 0).length,
     }));
 
     const byCustomer = customers
@@ -124,7 +125,7 @@ export default function ReportsScreen() {
       sales,
       payments,
       unpaid,
-      paidAtSale,
+      netChange,
       modeTotals,
       byCustomer,
       months,
@@ -189,7 +190,7 @@ export default function ReportsScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={[styles.scroll, contentLayout]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.kicker}>Sales Ledger</Text>
+          <Text style={styles.kicker}>JSM Ledger</Text>
           <Text style={styles.title}>Reports</Text>
         </View>
 
@@ -344,9 +345,9 @@ export default function ReportsScreen() {
                 </Text>
               </View>
               <View style={styles.tile}>
-                <Text style={styles.tileLabel}>Paid at Sale</Text>
+                <Text style={styles.tileLabel}>Net Change</Text>
                 <Text style={[styles.tileValue, { color: colors.text }]}>
-                  {currency(report.paidAtSale)}
+                  {currency(report.netChange)}
                 </Text>
               </View>
             </View>
@@ -426,7 +427,7 @@ export default function ReportsScreen() {
                   <View key={m.mode} style={styles.modeRow}>
                     <View style={styles.modeHead}>
                       <Text style={styles.modeName}>
-                        {m.mode === 'upi' ? 'UPI / Bank Transfer' : m.mode === 'cash' ? 'Cash' : 'Credit'}
+                        {m.mode === 'upi' ? 'UPI / Bank Transfer' : m.mode === 'cash' ? 'Cash' : 'Cheque'}
                       </Text>
                       <Text style={styles.modeValue}>
                         {currency(m.total)} ({share}%)
@@ -443,7 +444,7 @@ export default function ReportsScreen() {
                                 ? colors.green
                                 : m.mode === 'upi'
                                   ? colors.accent
-                                  : colors.red,
+                                  : '#A78BFA',
                           },
                         ]}
                       />
@@ -504,25 +505,49 @@ export default function ReportsScreen() {
               .slice()
               .sort((a, b) => (a.date < b.date ? 1 : -1))
               .slice(0, 5)
-              .map((e) => (
-                <View key={e.id} style={styles.activityRow}>
-                  <Badge
-                    label={e.type === 'payment' ? 'Payment' : 'Sale'}
-                    tone={e.type === 'payment' ? 'green' : 'accent'}
-                  />
-                  <Text style={styles.activityText} numberOfLines={1}>
-                    {e.description}
-                  </Text>
-                  <Text style={styles.activityDate}>{formatDate(e.date)}</Text>
-                </View>
-              ))}
+              .map((e) => {
+                const kind = entryKind(e);
+                return (
+                  <View key={e.id} style={styles.activityRow}>
+                    <Badge
+                      label={kind === 'payment' ? 'Payment' : kind === 'both' ? 'Sale + Paid' : 'Sale'}
+                      tone={kind === 'payment' ? 'green' : 'accent'}
+                    />
+                    <Text style={styles.activityText} numberOfLines={1}>
+                      {e.description}
+                    </Text>
+                    <Text style={styles.activityDate}>{formatDate(e.date)}</Text>
+                  </View>
+                );
+              })}
 
             <Pressable
-              onPress={resetData}
+              onPress={() => {
+                void refresh();
+              }}
               style={styles.resetRow}
             >
-              <Text style={styles.resetText}>Reset demo data</Text>
+              <Text style={styles.resetText}>Refresh data</Text>
             </Pressable>
+
+            <View style={styles.accountCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.accountLabel}>Signed in as</Text>
+                <Text style={styles.accountEmail} numberOfLines={1}>
+                  {session?.user?.email ?? 'Staff account'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  void authClient.signOut();
+                }}
+                style={styles.signOutBtn}
+                accessibilityRole="button"
+              >
+                <LogOut color={colors.danger} size={15} />
+                <Text style={styles.signOutText}>Sign out</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </ScrollView>
@@ -725,4 +750,34 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   resetText: { color: colors.textFaint, fontSize: 12, fontWeight: '600' },
+  accountCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  accountLabel: {
+    color: colors.textFaint,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  accountEmail: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 2 },
+  signOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  signOutText: { color: colors.danger, fontSize: 12, fontWeight: '700' },
 });

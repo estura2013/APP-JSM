@@ -11,11 +11,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CustomerRow } from '@/components/CustomerRow';
 import { Button, Card, EmptyState, Field, Input } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
 import { currency } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
+import { Customer } from '@/lib/types';
 
 type SortKey = 'due' | 'name' | 'recent';
 type FilterKey = 'all' | 'due' | 'settled';
@@ -50,6 +52,8 @@ export default function CustomersScreen() {
     notes: '',
   });
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Customer | null>(null);
 
   const list = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -88,33 +92,43 @@ export default function CustomersScreen() {
     return { due, credit, dueCount, settledCount };
   }, [customers, balanceFor]);
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) return;
     if (!form.name.trim()) {
       setFormError('Customer name is required');
       return;
     }
-    addCustomer({
-      name: form.name.trim(),
-      contact: form.contact.trim() || '—',
-      address: form.address.trim() || '—',
-      openingBalance: Number(form.openingBalance) || 0,
-      notes: form.notes.trim(),
-    });
-    setForm({
-      name: '',
-      contact: '',
-      address: '',
-      openingBalance: '',
-      notes: '',
-    });
+    setSaving(true);
     setFormError('');
-    setAddOpen(false);
+    try {
+      await addCustomer({
+        name: form.name.trim(),
+        contact: form.contact.trim() || '—',
+        address: form.address.trim() || '—',
+        openingBalance: Number(form.openingBalance) || 0,
+        notes: form.notes.trim(),
+      });
+      setForm({
+        name: '',
+        contact: '',
+        address: '',
+        openingBalance: '',
+        notes: '',
+      });
+      setAddOpen(false);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Could not save the customer',
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={[styles.header, contentLayout]}>
-        <Text style={styles.kicker}>Sales Ledger</Text>
+        <Text style={styles.kicker}>JSM Ledger</Text>
         <Text style={styles.title}>Customers</Text>
         <Text style={styles.subtitle}>
           {customers.length} customers · {currency(totals.due)} pending ·{' '}
@@ -252,7 +266,7 @@ export default function CustomersScreen() {
             />
             <Pressable
               style={styles.deleteRow}
-              onPress={() => deleteCustomer(item.id)}
+              onPress={() => setPendingDelete(item)}
             >
               <Trash2 color={colors.textFaint} size={14} />
               <Text style={styles.deleteText}>Remove customer</Text>
@@ -359,7 +373,12 @@ export default function CustomersScreen() {
                   multiline
                 />
               </Field>
-              <Button label="Save Customer" onPress={submit} />
+              <Button
+                label="Save Customer"
+                onPress={submit}
+                loading={saving}
+                disabled={saving}
+              />
               <Button
                 label="Cancel"
                 variant="ghost"
@@ -370,6 +389,26 @@ export default function CustomersScreen() {
           </View>
         </View>
       </Modal>
+
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title="Remove this customer?"
+        message={
+          pendingDelete
+            ? `${pendingDelete.name} and all of their ledger entries will be permanently deleted.`
+            : ''
+        }
+        confirmLabel="Remove Customer"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          try {
+            await deleteCustomer(pendingDelete.id);
+          } finally {
+            setPendingDelete(null);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }

@@ -1,12 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
-import { formatDate, signedCurrency } from '@/lib/format';
-import { LedgerEntry, PaymentMode } from '@/lib/types';
+import { formatDate } from '@/lib/format';
+import { currency } from '@/lib/format';
+import { LedgerEntry, PAYMENT_MODE_LABEL } from '@/lib/types';
+import { entryKind, paymentAmountOf, saleAmountOf } from '@/lib/ledgerMath';
 import { Badge } from './ui';
 
-export const modeLabel = (mode: PaymentMode) =>
-  mode === 'upi' ? 'UPI / Bank' : mode === 'cash' ? 'Cash' : 'Credit';
+export const modeLabel = (entry: LedgerEntry) =>
+  paymentAmountOf(entry) > 0 ? PAYMENT_MODE_LABEL[entry.paymentMode] : 'Credit';
 
 export function TransactionRow({
   entry,
@@ -17,9 +19,10 @@ export function TransactionRow({
   customerName?: string;
   onPress?: () => void;
 }) {
-  const isPayment = entry.type === 'payment';
-  const unpaid = entry.type === 'sale' && entry.paymentMode === 'credit';
-  const amountColor = isPayment ? colors.green : unpaid ? colors.red : colors.text;
+  const kind = entryKind(entry);
+  const sale = saleAmountOf(entry);
+  const paid = paymentAmountOf(entry);
+  const markerColor = kind === 'payment' ? colors.green : colors.red;
 
   return (
     <Pressable
@@ -27,7 +30,7 @@ export function TransactionRow({
       accessibilityRole="button"
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={[styles.marker, { backgroundColor: amountColor }]} />
+      <View style={[styles.marker, { backgroundColor: markerColor }]} />
       <View style={styles.body}>
         <Text style={styles.description} numberOfLines={1}>
           {entry.description}
@@ -43,7 +46,7 @@ export function TransactionRow({
               <Text style={styles.dot}>•</Text>
             </>
           ) : null}
-          <Text style={styles.meta}>{modeLabel(entry.paymentMode)}</Text>
+          <Text style={styles.meta}>{modeLabel(entry)}</Text>
         </View>
         {entry.remarks ? (
           <Text style={styles.remarks} numberOfLines={1}>
@@ -52,16 +55,19 @@ export function TransactionRow({
         ) : null}
       </View>
       <View style={styles.right}>
-        <Text style={[styles.amount, { color: amountColor }]}>
-          {isPayment ? `+${signedCurrency(entry.amount)}` : `-${signedCurrency(entry.amount)}`}
-        </Text>
+        {sale > 0 ? (
+          <Text style={[styles.amount, { color: colors.red }]}>+{currency(sale)}</Text>
+        ) : null}
+        {paid > 0 ? (
+          <Text style={[styles.amount, { color: colors.green }]}>-{currency(paid)}</Text>
+        ) : null}
         <View style={{ marginTop: spacing.xs, alignSelf: 'flex-end' }}>
-          {isPayment ? (
+          {kind === 'payment' ? (
             <Badge label="Payment" tone="green" />
-          ) : unpaid ? (
-            <Badge label="Unpaid" tone="red" />
+          ) : kind === 'both' ? (
+            <Badge label="Sale + Paid" tone="accent" />
           ) : (
-            <Badge label="Paid" tone="accent" />
+            <Badge label="Credit Sale" tone="red" />
           )}
         </View>
       </View>
@@ -90,5 +96,5 @@ const styles = StyleSheet.create({
   dot: { color: colors.textFaint, fontSize: 12 },
   remarks: { color: colors.textFaint, fontSize: 12, marginTop: 4, fontStyle: 'italic' },
   right: { alignItems: 'flex-end' },
-  amount: { fontSize: 15, fontWeight: '800' },
+  amount: { fontSize: 14, fontWeight: '800' },
 });

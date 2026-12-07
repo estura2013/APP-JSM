@@ -1,5 +1,5 @@
 {
-  "id": "25fffbc9-8fe6-4f07-984f-bbc487d07ad6",
+  "id": "e170925b-2f4e-4389-988d-65d4eab2de85",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -99,12 +99,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "description": {
           "name": "description",
           "type": "text",
@@ -125,8 +119,15 @@
           "notNull": true,
           "default": 0
         },
-        "amount": {
-          "name": "amount",
+        "sale_amount": {
+          "name": "sale_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "paid_amount": {
+          "name": "paid_amount",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true,
@@ -137,7 +138,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'credit'"
+          "default": "'cash'"
         },
         "remarks": {
           "name": "remarks",

@@ -1,32 +1,31 @@
-import { Customer, LedgerEntry } from './types';
+import { Customer, EntryKind, LedgerEntry } from './types';
 
 /**
  * Ledger accounting rules
  * -----------------------
- * Net Balance = Opening Balance + Total Sales - Total Payments Received
+ * Net Balance = Opening Balance + Total Sales - Total Paid
  *
- * A "Sale / Credit" entry always counts as a sale. It also counts as a payment
- * received when it is settled at the time of the sale (Cash or UPI / Bank).
- * A "Credit" payment mode sale is unpaid, so it only increases the balance.
- * A "Payment Received" entry always counts as a payment received.
+ * Every row can carry both a sale and a payment:
+ *   saleAmount  → increases what the customer owes
+ *   paidAmount  → reduces what the customer owes
+ * A pure credit sale has paidAmount = 0. A pure payment has saleAmount = 0.
  */
 
-export const isPaymentEntry = (entry: LedgerEntry) => entry.type === 'payment';
+export const saleAmountOf = (entry: LedgerEntry) => entry.saleAmount || 0;
 
-export const isPaidAtSale = (entry: LedgerEntry) =>
-  entry.type === 'sale' && entry.paymentMode !== 'credit';
+export const paymentAmountOf = (entry: LedgerEntry) => entry.paidAmount || 0;
 
-export const saleAmountOf = (entry: LedgerEntry) =>
-  entry.type === 'sale' ? entry.amount : 0;
-
-export const paymentAmountOf = (entry: LedgerEntry) => {
-  if (entry.type === 'payment') return entry.amount;
-  if (entry.type === 'sale' && entry.paymentMode !== 'credit') return entry.amount;
-  return 0;
-};
-
+/** The part of this row's sale that was not paid at the same visit. */
 export const unpaidAmountOf = (entry: LedgerEntry) =>
-  entry.type === 'sale' && entry.paymentMode === 'credit' ? entry.amount : 0;
+  Math.max(0, saleAmountOf(entry) - paymentAmountOf(entry));
+
+export const entryKind = (entry: LedgerEntry): EntryKind => {
+  const sale = saleAmountOf(entry) > 0;
+  const paid = paymentAmountOf(entry) > 0;
+  if (sale && paid) return 'both';
+  if (paid) return 'payment';
+  return 'sale';
+};
 
 export interface CustomerTotals {
   opening: number;
@@ -73,4 +72,35 @@ export const ledgerTotals = (
     payments,
     balance: opening + sales - payments,
   };
+};
+
+export interface StatementRow {
+  entry: LedgerEntry;
+  sale: number;
+  paid: number;
+  /** Balance owed after this entry, oldest-first. */
+  runningBalance: number;
+}
+
+/**
+ * Builds statement rows in chronological order with a running balance that
+ * starts from the customer's opening balance.
+ */
+export const buildStatementRows = (
+  customer: Customer | undefined,
+  entries: LedgerEntry[],
+): StatementRow[] => {
+  if (!customer) return [];
+  const sorted = entries
+    .filter((e) => e.customerId === customer.id)
+    .slice()
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+  let running = customer.openingBalance;
+  return sorted.map((entry) => {
+    const sale = saleAmountOf(entry);
+    const paid = paymentAmountOf(entry);
+    running = running + sale - paid;
+    return { entry, sale, paid, runningBalance: running };
+  });
 };

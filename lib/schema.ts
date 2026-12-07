@@ -31,14 +31,14 @@ export const ledgerEntries = pgTable(
     customerId: text('customer_id')
       .notNull()
       .references(() => customers.id, { onDelete: 'cascade' }),
-    type: text('type', { enum: ['sale', 'payment'] }).notNull(),
     description: text('description').notNull(),
     quantity: integer('quantity').notNull().default(1),
     unitPrice: bigint('unit_price', { mode: 'number' }).notNull().default(0),
-    amount: bigint('amount', { mode: 'number' }).notNull().default(0),
-    paymentMode: text('payment_mode', { enum: ['cash', 'upi', 'credit'] })
+    saleAmount: bigint('sale_amount', { mode: 'number' }).notNull().default(0),
+    paidAmount: bigint('paid_amount', { mode: 'number' }).notNull().default(0),
+    paymentMode: text('payment_mode', { enum: ['cash', 'upi', 'cheque'] })
       .notNull()
-      .default('credit'),
+      .default('cash'),
     remarks: text('remarks').notNull().default(''),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })

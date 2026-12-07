@@ -1,12 +1,6 @@
-import { Customer, LedgerEntry } from './types';
+import { Customer, LedgerEntry, PAYMENT_MODE_LABEL } from './types';
 import { currency } from './format';
-import { CustomerTotals } from './ledgerMath';
-
-const MODE_LABEL: Record<string, string> = {
-  cash: 'Cash',
-  upi: 'UPI/Bank',
-  credit: 'Credit',
-};
+import { paymentAmountOf, saleAmountOf, CustomerTotals } from './ledgerMath';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -24,6 +18,21 @@ export const formatDateLong = (isoDate: string) => {
     month: 'short',
     year: 'numeric',
   });
+};
+
+const entryLine = (entry: LedgerEntry) => {
+  const sale = saleAmountOf(entry);
+  const paid = paymentAmountOf(entry);
+  const parts: string[] = [];
+  if (sale > 0) {
+    parts.push(
+      paid > 0 ? `Sale ${currency(sale)}` : `Sale ${currency(sale)} (Credit)`,
+    );
+  }
+  if (paid > 0) {
+    parts.push(`Paid ${currency(paid)} (${PAYMENT_MODE_LABEL[entry.paymentMode]})`);
+  }
+  return parts.join(' | ');
 };
 
 /**
@@ -52,7 +61,7 @@ export const buildCustomerStatement = ({
   const lines: string[] = [];
 
   lines.push(`*${customer.name}*`);
-  lines.push('Sales Ledger Statement');
+  lines.push('JSM Ledger Statement');
   lines.push(`Generated: ${formatDateLong(asOf ? isoFrom(asOf) : isoToday())}`);
   if (customer.contact && customer.contact !== '—') {
     lines.push(`Contact: ${customer.contact}`);
@@ -62,7 +71,7 @@ export const buildCustomerStatement = ({
   lines.push('*Summary*');
   lines.push(`Opening Balance: ${currency(totals.opening)}`);
   lines.push(`Total Sales: ${currency(totals.sales)}`);
-  lines.push(`Payments Received: ${currency(totals.payments)}`);
+  lines.push(`Total Paid: ${currency(totals.payments)}`);
   lines.push(
     `*Balance Due: ${currency(Math.abs(balance))}*${
       balance > 0 ? '' : balance < 0 ? ' (in advance)' : ' (settled)'
@@ -73,20 +82,8 @@ export const buildCustomerStatement = ({
   if (recent.length > 0) {
     lines.push(`*Recent Transactions*`);
     for (const entry of recent) {
-      const isPayment = entry.type === 'payment';
-      const label = isPayment
-        ? 'Payment'
-        : entry.paymentMode === 'credit'
-          ? 'Sale (Credit)'
-          : 'Sale';
-      const qty =
-        entry.type === 'sale' && entry.quantity > 0
-          ? ` | Qty ${entry.quantity} x ${currency(entry.unitPrice)}`
-          : '';
       lines.push(
-        `- ${formatDateShort(entry.date)} | ${label} | ${entry.description}${qty} | ${currency(
-          entry.amount,
-        )} (${MODE_LABEL[entry.paymentMode] ?? entry.paymentMode})`,
+        `- ${formatDateShort(entry.date)} | ${entry.description} | ${entryLine(entry)}`,
       );
       if (entry.remarks) lines.push(`  _${entry.remarks}_`);
     }
@@ -120,14 +117,14 @@ export const buildLedgerSummary = ({
   asOf?: Date;
 }) => {
   const lines: string[] = [];
-  lines.push('*Sales Ledger Summary*');
+  lines.push('*JSM Ledger Summary*');
   lines.push(`Period: ${label}`);
   lines.push(`Generated: ${formatDateLong(asOf ? isoFrom(asOf) : isoToday())}`);
   lines.push('');
 
   lines.push('*Totals*');
   lines.push(`Total Sales: ${currency(sales)}`);
-  lines.push(`Payments Received: ${currency(payments)}`);
+  lines.push(`Total Paid: ${currency(payments)}`);
   lines.push(`Credit / Unpaid: ${currency(unpaid)}`);
   lines.push(`*Outstanding Receivable: ${currency(outstanding)}*`);
   lines.push('');
@@ -146,11 +143,8 @@ export const buildLedgerSummary = ({
   if (recent.length > 0) {
     lines.push('*Recent Transactions*');
     for (const entry of recent) {
-      const label = entry.type === 'payment' ? 'Payment' : 'Sale';
       lines.push(
-        `- ${formatDateShort(entry.date)} | ${label} | ${entry.description} | ${currency(
-          entry.amount,
-        )}`,
+        `- ${formatDateShort(entry.date)} | ${entry.description} | ${entryLine(entry)}`,
       );
     }
     lines.push('');

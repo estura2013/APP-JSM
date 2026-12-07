@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Badge,
   Button,
   Card,
   Field,
@@ -25,24 +24,19 @@ import {
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
 import { currency, initials, todayISO } from '@/lib/format';
 import { useLedger } from '@/lib/ledger';
-import { PaymentMode, TransactionType } from '@/lib/types';
+import { PaymentMode } from '@/lib/types';
 
 export default function NewEntryScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ type?: string; customerId?: string }>();
+  const params = useLocalSearchParams<{ customerId?: string }>();
   const { ready, customers, addEntry, addCustomer, balanceFor } = useLedger();
 
-  const [type, setType] = useState<TransactionType>(
-    params.type === 'payment' ? 'payment' : 'sale',
-  );
   const [customerId, setCustomerId] = useState<string>(params.customerId ?? '');
   const [date, setDate] = useState(todayISO());
+  const [saleAmount, setSaleAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [unitPrice, setUnitPrice] = useState('');
-  const [amount, setAmount] = useState('');
-  const [amountTouched, setAmountTouched] = useState(false);
-  const [mode, setMode] = useState<PaymentMode>('credit');
+  const [paidAmount, setPaidAmount] = useState('');
+  const [mode, setMode] = useState<PaymentMode>('cash');
   const [remarks, setRemarks] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -51,32 +45,24 @@ export default function NewEntryScreen() {
   const [newName, setNewName] = useState('');
   const [newContact, setNewContact] = useState('');
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [newCustomerError, setNewCustomerError] = useState('');
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
 
-  const qty = Number(quantity) || 0;
-  const price = Number(unitPrice) || 0;
-  const computedTotal = qty * price;
-  const effectiveAmount =
-    type === 'payment'
-      ? Number(amount) || 0
-      : amountTouched
-        ? Number(amount) || 0
-        : computedTotal;
+  const sale = Number(saleAmount) || 0;
+  const paid = Number(paidAmount) || 0;
 
   useEffect(() => {
     if (params.customerId) setCustomerId(params.customerId);
-    if (params.type === 'payment' || params.type === 'sale') {
-      setType(params.type);
-      setMode(params.type === 'payment' ? 'cash' : 'credit');
-    }
-  }, [params.customerId, params.type]);
+  }, [params.customerId]);
 
   const selectedCustomer = customers.find((c) => c.id === customerId);
 
   const preview = useMemo(() => {
-    const current = selectedCustomer ? balanceFor(selectedCustomer.id) : 0;
-    const delta = type === 'payment' ? -effectiveAmount : effectiveAmount;
-    return { current, after: current + delta };
-  }, [selectedCustomer, balanceFor, type, effectiveAmount]);
+    const previous = selectedCustomer ? balanceFor(selectedCustomer.id) : 0;
+    return { previous, closing: previous + sale - paid };
+  }, [selectedCustomer, balanceFor, sale, paid]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -93,51 +79,73 @@ export default function NewEntryScreen() {
     const next: Record<string, string> = {};
     if (!customerId) next.customer = 'Select a customer';
     if (!date.trim()) next.date = 'Date is required';
-    if (!description.trim()) next.description = 'Add an item or description';
-    if (effectiveAmount <= 0)
-      next.amount =
-        type === 'payment'
-          ? 'Enter the amount received'
-          : 'Enter a total above zero';
+    if (sale < 0 || paid < 0) next.amount = 'Amounts cannot be negative';
+    else if (sale === 0 && paid === 0)
+      next.amount = 'Enter a sale amount, an amount paid, or both';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving || saved) return;
     if (!validate()) return;
-    addEntry({
-      date: date.trim(),
-      customerId,
-      type,
-      description: description.trim(),
-      quantity: type === 'sale' ? qty : 1,
-      unitPrice: type === 'sale' ? price : effectiveAmount,
-      amount: effectiveAmount,
-      paymentMode: mode,
-      remarks: remarks.trim(),
-    });
-    setSaved(true);
-    setTimeout(() => {
-      setSaved(false);
-      router.replace('/');
-    }, 700);
+    const autoDescription =
+      sale > 0 && paid > 0
+        ? 'Sale + payment collected'
+        : sale > 0
+          ? 'Sale'
+          : 'Payment received';
+    setSaving(true);
+    setSaveError('');
+    try {
+      await addEntry({
+        date: date.trim(),
+        customerId,
+        description: description.trim() || autoDescription,
+        quantity: 1,
+        unitPrice: sale,
+        saleAmount: sale,
+        paidAmount: paid,
+        paymentMode: mode,
+        remarks: remarks.trim(),
+      });
+      setSaved(true);
+      setTimeout(() => {
+        setSaved(false);
+        router.replace('/');
+      }, 700);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save the entry');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleCreateCustomer = () => {
+  const handleCreateCustomer = async () => {
     const name = newName.trim();
-    if (!name) return;
-    const created = addCustomer({
-      name,
-      contact: newContact.trim() || '—',
-      address: '—',
-      openingBalance: 0,
-      notes: '',
-    });
-    setCustomerId(created.id);
-    setNewName('');
-    setNewContact('');
-    setNewCustomerOpen(false);
-    setPickerOpen(false);
+    if (!name || creatingCustomer) return;
+    setCreatingCustomer(true);
+    setNewCustomerError('');
+    try {
+      const created = await addCustomer({
+        name,
+        contact: newContact.trim() || '—',
+        address: '—',
+        openingBalance: 0,
+        notes: '',
+      });
+      setCustomerId(created.id);
+      setNewName('');
+      setNewContact('');
+      setNewCustomerOpen(false);
+      setPickerOpen(false);
+    } catch (err) {
+      setNewCustomerError(
+        err instanceof Error ? err.message : 'Could not create the customer',
+      );
+    } finally {
+      setCreatingCustomer(false);
+    }
   };
 
   if (!ready) {
@@ -160,38 +168,15 @@ export default function NewEntryScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Text style={styles.kicker}>Sales Ledger</Text>
+            <Text style={styles.kicker}>JSM Ledger</Text>
             <Text style={styles.title}>New Entry</Text>
             <Text style={styles.subtitle}>
-              Book a sale or record a payment received from a customer.
+              Record a sale and any payment collected during the same visit.
             </Text>
           </View>
 
           <Card>
-            <Field label="Transaction Type">
-              <Segmented
-                options={[
-                  { value: 'sale', label: 'Sale / Credit' },
-                  { value: 'payment', label: 'Payment Received' },
-                ]}
-                value={type}
-                onChange={(v) => {
-                  setType(v);
-                  setMode(v === 'payment' ? 'cash' : 'credit');
-                }}
-              />
-            </Field>
-
-            <Field label="Date" error={errors.date}>
-              <Input
-                value={date}
-                onChangeText={setDate}
-                placeholder="YYYY-MM-DD"
-                keyboardType="numbers-and-punctuation"
-              />
-            </Field>
-
-            <Field label="Customer" error={errors.customer}>
+            <Field label="Select Customer" error={errors.customer}>
               <Pressable
                 onPress={() => setPickerOpen(true)}
                 style={styles.pickerTrigger}
@@ -205,7 +190,9 @@ export default function NewEntryScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.pickerName}>{selectedCustomer.name}</Text>
-                      <Text style={styles.pickerMeta}>{selectedCustomer.contact}</Text>
+                      <Text style={styles.pickerMeta}>
+                        Previous Balance: {currency(balanceFor(selectedCustomer.id))}
+                      </Text>
                     </View>
                     <ChevronDown color={colors.textMuted} size={18} />
                   </View>
@@ -218,143 +205,66 @@ export default function NewEntryScreen() {
               </Pressable>
             </Field>
 
-            <Field
-              label="Item / Description"
-              error={errors.description}
-              hint={
-                type === 'payment'
-                  ? 'e.g. Part payment received against invoice #21'
-                  : 'e.g. PVC Pipe 1 inch (10 pcs bundle)'
-              }
-            >
+            <Field label="Date" error={errors.date}>
               <Input
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Describe the item or transaction"
+                value={date}
+                onChangeText={setDate}
+                placeholder="YYYY-MM-DD"
+                keyboardType="numbers-and-punctuation"
               />
             </Field>
 
-            {type === 'sale' ? (
-              <View style={styles.row2}>
-                <View style={{ flex: 1 }}>
-                  <Field label="Quantity">
-                    <Input
-                      value={quantity}
-                      onChangeText={(v) => {
-                        setQuantity(v);
-                        setAmountTouched(false);
-                      }}
-                      keyboardType="numeric"
-                      placeholder="1"
-                    />
-                  </Field>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Field label="Unit Price">
-                    <Input
-                      value={unitPrice}
-                      onChangeText={(v) => {
-                        setUnitPrice(v);
-                        setAmountTouched(false);
-                      }}
-                      keyboardType="numeric"
-                      placeholder="0"
-                    />
-                  </Field>
-                </View>
-              </View>
-            ) : null}
-
-            {type === 'sale' ? (
-              <View style={styles.calcStrip}>
-                <Text style={styles.calcText}>
-                  {quantity || '0'} × {unitPrice || '0'} ={' '}
-                  <Text style={styles.calcResult}>{currency(effectiveAmount)}</Text>
-                </Text>
-                <Text style={styles.calcHint}>
-                  {amountTouched
-                    ? 'Manually overridden — edit quantity or unit price to recalculate'
-                    : 'Updates automatically as you type'}
-                </Text>
-              </View>
-            ) : null}
-
             <Field
-              label={type === 'payment' ? 'Amount Received' : 'Total Amount'}
-              error={errors.amount}
-              hint={
-                type === 'payment'
-                  ? 'Amount received against the outstanding balance.'
-                  : 'Auto-calculated from quantity × unit price. Tap to override.'
-              }
+              label="Today's Sale Amount (+)"
+              hint="Leave at 0 if you are only collecting a payment."
             >
               <Input
-                value={
-                  type === 'payment'
-                    ? amount
-                    : amountTouched
-                      ? amount
-                      : String(effectiveAmount || 0)
-                }
+                value={saleAmount}
                 onChangeText={(v) => {
-                  setAmountTouched(true);
-                  setAmount(v);
+                  setSaleAmount(v);
+                  setErrors((e) => ({ ...e, amount: '' }));
                 }}
                 keyboardType="numeric"
                 placeholder="0"
               />
             </Field>
 
-            {selectedCustomer ? (
-              <View style={styles.balancePreview}>
-                <View style={styles.balancePreviewCol}>
-                  <Text style={styles.balancePreviewLabel}>Current balance</Text>
-                  <Text
-                    style={[
-                      styles.balancePreviewValue,
-                      { color: preview.current > 0 ? colors.red : colors.green },
-                    ]}
-                  >
-                    {currency(Math.abs(preview.current))}
-                  </Text>
-                </View>
-                <View style={styles.balancePreviewArrow}>
-                  <Text style={styles.balancePreviewArrowText}>→</Text>
-                </View>
-                <View style={styles.balancePreviewCol}>
-                  <Text style={styles.balancePreviewLabel}>After this entry</Text>
-                  <Text
-                    style={[
-                      styles.balancePreviewValue,
-                      { color: preview.after > 0 ? colors.red : colors.green },
-                    ]}
-                  >
-                    {currency(Math.abs(preview.after))}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
+            <Field label="Item / Details" hint="Optional — what was sold or the purpose.">
+              <Input
+                value={description}
+                onChangeText={setDescription}
+                placeholder="e.g. PVC Pipe 1 inch (10 pcs)"
+              />
+            </Field>
+
+            <Field
+              label="Amount Paid / Collected Today (-)"
+              hint="Leave at 0 for a pure credit sale."
+            >
+              <Input
+                value={paidAmount}
+                onChangeText={(v) => {
+                  setPaidAmount(v);
+                  setErrors((e) => ({ ...e, amount: '' }));
+                }}
+                keyboardType="numeric"
+                placeholder="0"
+              />
+            </Field>
 
             <Field label="Payment Mode">
               <Segmented
                 options={[
                   { value: 'cash', label: 'Cash' },
                   { value: 'upi', label: 'UPI / Bank' },
-                  { value: 'credit', label: 'Credit' },
+                  { value: 'cheque', label: 'Cheque' },
                 ]}
                 value={mode}
                 onChange={setMode}
               />
             </Field>
 
-            {mode === 'credit' && type === 'sale' ? (
-              <View style={styles.notice}>
-                <Badge label="Unpaid" tone="red" />
-                <Text style={styles.noticeText}>
-                  Credit sales increase the customer&apos;s pending receivable.
-                </Text>
-              </View>
-            ) : null}
+            {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
 
             <Field label="Remarks">
               <Input
@@ -365,11 +275,52 @@ export default function NewEntryScreen() {
               />
             </Field>
 
+            {selectedCustomer ? (
+              <View style={styles.preview}>
+                <Text style={styles.previewLabel}>Live Balance Preview</Text>
+                <View style={styles.previewFormula}>
+                  <View style={styles.previewTerm}>
+                    <Text style={styles.previewTermLabel}>Previous</Text>
+                    <Text style={styles.previewTermValue}>
+                      {currency(preview.previous)}
+                    </Text>
+                  </View>
+                  <Text style={styles.previewOp}>+</Text>
+                  <View style={styles.previewTerm}>
+                    <Text style={styles.previewTermLabel}>Sale</Text>
+                    <Text style={[styles.previewTermValue, { color: colors.red }]}>
+                      {currency(sale)}
+                    </Text>
+                  </View>
+                  <Text style={styles.previewOp}>−</Text>
+                  <View style={styles.previewTerm}>
+                    <Text style={styles.previewTermLabel}>Paid</Text>
+                    <Text style={[styles.previewTermValue, { color: colors.green }]}>
+                      {currency(paid)}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.previewResultRow}>
+                  <Text style={styles.previewResultLabel}>New Closing Balance</Text>
+                  <Text
+                    style={[
+                      styles.previewResultValue,
+                      { color: preview.closing > 0 ? colors.red : colors.green },
+                    ]}
+                  >
+                    {currency(preview.closing)}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
+            {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
+
             <Button
               label={saved ? 'Saved ✓' : 'Save Entry'}
               onPress={handleSave}
-              disabled={saved}
-              loading={saved}
+              disabled={saved || saving}
+              loading={saving || saved}
             />
             <Button
               label="Cancel"
@@ -406,6 +357,7 @@ export default function NewEntryScreen() {
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => {
                 const active = item.id === customerId;
+                const balance = balanceFor(item.id);
                 return (
                   <Pressable
                     onPress={() => {
@@ -419,7 +371,9 @@ export default function NewEntryScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.pickerName}>{item.name}</Text>
-                      <Text style={styles.pickerMeta}>{item.contact}</Text>
+                      <Text style={styles.pickerMeta}>
+                        Previous Balance: {currency(balance)}
+                      </Text>
                     </View>
                     {active ? <Check color={colors.accent} size={18} /> : null}
                   </Pressable>
@@ -468,7 +422,15 @@ export default function NewEntryScreen() {
                 keyboardType="phone-pad"
               />
             </Field>
-            <Button label="Create Customer" onPress={handleCreateCustomer} />
+            {newCustomerError ? (
+              <Text style={styles.error}>{newCustomerError}</Text>
+            ) : null}
+            <Button
+              label="Create Customer"
+              onPress={handleCreateCustomer}
+              loading={creatingCustomer}
+              disabled={creatingCustomer}
+            />
             <Button
               label="Cancel"
               variant="ghost"
@@ -495,7 +457,6 @@ const styles = StyleSheet.create({
   },
   title: { color: colors.text, fontSize: 26, fontWeight: '800', marginTop: 2 },
   subtitle: { color: colors.textMuted, fontSize: 13, marginTop: 6, lineHeight: 19 },
-  row2: { flexDirection: 'row', gap: spacing.md },
   pickerTrigger: {
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
@@ -518,48 +479,39 @@ const styles = StyleSheet.create({
   pickerName: { color: colors.text, fontWeight: '700', fontSize: 14 },
   pickerMeta: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
   pickerPlaceholder: { color: colors.textFaint, fontSize: 15, flex: 1 },
-  calcStrip: {
-    backgroundColor: colors.surfaceAlt,
+  error: { color: colors.danger, fontSize: 12, marginTop: -spacing.sm, marginBottom: spacing.md },
+  preview: {
+    backgroundColor: colors.accentSoft,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.accent,
     padding: spacing.md,
     marginBottom: spacing.lg,
   },
-  calcText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
-  calcResult: { color: colors.text, fontWeight: '800' },
-  calcHint: { color: colors.textFaint, fontSize: 11, marginTop: 4 },
-  balancePreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  balancePreviewCol: { flex: 1 },
-  balancePreviewLabel: {
-    color: colors.textFaint,
-    fontSize: 10,
+  previewLabel: {
+    color: '#BFDBFE',
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
+    marginBottom: spacing.sm,
   },
-  balancePreviewValue: { fontSize: 16, fontWeight: '800', marginTop: 4 },
-  balancePreviewArrow: { paddingHorizontal: spacing.sm },
-  balancePreviewArrowText: { color: colors.textFaint, fontSize: 16, fontWeight: '700' },
-  notice: {
+  previewFormula: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  previewTerm: { flex: 1, alignItems: 'center' },
+  previewTermLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
+  previewTermValue: { color: colors.text, fontSize: 14, fontWeight: '800', marginTop: 3 },
+  previewOp: { color: colors.textMuted, fontSize: 16, fontWeight: '800', paddingHorizontal: spacing.xs },
+  previewResultRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.redSoft,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
-  noticeText: { color: colors.textMuted, fontSize: 12, flex: 1, lineHeight: 17 },
+  previewResultLabel: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  previewResultValue: { fontSize: 20, fontWeight: '800' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalSheet: {
     backgroundColor: colors.surface,

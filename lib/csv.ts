@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
-import { Customer, LedgerEntry, PaymentMode } from './types';
+import { Customer, LedgerEntry, PAYMENT_MODE_LABEL } from './types';
+import { paymentAmountOf, saleAmountOf } from './ledgerMath';
 
 const escapeCell = (value: string | number) => {
   const str = String(value ?? '');
@@ -10,20 +11,12 @@ const escapeCell = (value: string | number) => {
 export const CSV_HEADERS = [
   'Date',
   'Customer',
-  'Type',
   'Description',
-  'Quantity',
-  'Unit Price',
-  'Total Amount',
+  'Sale (+)',
+  'Paid (-)',
   'Payment Mode',
   'Remarks',
 ] as const;
-
-const modeLabel = (mode: PaymentMode) =>
-  mode === 'upi' ? 'UPI/Bank Transfer' : mode === 'cash' ? 'Cash' : 'Credit';
-
-export const typeLabel = (type: 'sale' | 'payment') =>
-  type === 'payment' ? 'Payment Received' : 'Sale';
 
 export const entriesToCsv = (entries: LedgerEntry[], customers: Customer[]) => {
   const nameOf = (id: string) =>
@@ -32,28 +25,28 @@ export const entriesToCsv = (entries: LedgerEntry[], customers: Customer[]) => {
   const rows = entries
     .slice()
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-    .map((entry) =>
-      [
+    .map((entry) => {
+      const sale = saleAmountOf(entry);
+      const paid = paymentAmountOf(entry);
+      return [
         entry.date,
         nameOf(entry.customerId),
-        typeLabel(entry.type),
         entry.description,
-        entry.quantity,
-        entry.unitPrice,
-        entry.amount,
-        modeLabel(entry.paymentMode),
+        sale > 0 ? sale : '',
+        paid > 0 ? paid : '',
+        paid > 0 ? PAYMENT_MODE_LABEL[entry.paymentMode] : 'Credit',
         entry.remarks,
       ]
         .map(escapeCell)
-        .join(','),
-    );
+        .join(',');
+    });
 
   return [CSV_HEADERS.join(','), ...rows].join('\n');
 };
 
 export const csvFileName = (label: string) => {
   const safe = label.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
-  return `sales-ledger-${safe || 'export'}.csv`;
+  return `jsm-ledger-${safe || 'export'}.csv`;
 };
 
 /**
@@ -89,7 +82,7 @@ export const exportCsv = async ({
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, {
       mimeType: 'text/csv',
-      dialogTitle: 'Export sales ledger',
+      dialogTitle: 'Export ledger',
       UTI: 'public.comma-separated-values-text',
     });
     return 'shared' as const;
