@@ -17,9 +17,14 @@ export const auth = betterAuth({
     enabled: true,
   },
   baseURL: {
-    allowedHosts: ['localhost:*', '*.exp.direct', '*.ngrok-free.app', '*.ideavo.ai'],
+    // The app is served from several hosts (localhost, the exp.direct tunnel and
+    // the cross-origin Ideavo preview host). Accept any host and derive the base
+    // URL from the incoming request so sign-in works everywhere.
+    allowedHosts: ['*'],
     fallback: process.env.BETTER_AUTH_URL,
   },
+  // Allow the preview host and every origin the app is embedded from.
+  trustedOrigins: ['*'],
   advanced: {
     defaultCookieAttributes: {
       sameSite: 'none',

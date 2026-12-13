@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ScreenFade } from '@/components/ScreenFade';
 import { ShareSheet } from '@/components/ShareSheet';
 import { Button, Card, EmptyState, LoadingState } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
@@ -75,7 +76,8 @@ export default function CustomerLedgerScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={[styles.scroll, contentLayout]} showsVerticalScrollIndicator={false}>
+      <ScreenFade>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, contentLayout]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
             <ArrowLeft color={colors.text} size={20} />
@@ -241,6 +243,7 @@ export default function CustomerLedgerScreen() {
           </Card>
         )}
       </ScrollView>
+      </ScreenFade>
 
       <ShareSheet
         visible={shareOpen}

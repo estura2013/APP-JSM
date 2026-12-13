@@ -3,6 +3,7 @@ import { ChevronRight, Download, LogOut, Share2 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenFade } from '@/components/ScreenFade';
 import { ShareSheet } from '@/components/ShareSheet';
 import { Badge, Button, Card, EmptyState, Field, Input, SectionTitle } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
@@ -188,7 +189,8 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={[styles.scroll, contentLayout]} showsVerticalScrollIndicator={false}>
+      <ScreenFade>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, contentLayout]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.kicker}>JSM Ledger</Text>
           <Text style={styles.title}>Reports</Text>
@@ -551,6 +553,7 @@ export default function ReportsScreen() {
           </>
         )}
       </ScrollView>
+      </ScreenFade>
 
       <ShareSheet
         visible={shareOpen}
@@ -571,7 +574,7 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
+  scroll: { padding: spacing.lg, paddingBottom: 150 },
   header: { marginBottom: spacing.lg },
   kicker: {
     color: colors.accent,

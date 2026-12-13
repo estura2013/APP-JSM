@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CustomerRow } from '@/components/CustomerRow';
+import { ScreenFade } from '@/components/ScreenFade';
 import { Button, Card, EmptyState, Field, Input } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
 import { currency } from '@/lib/format';
@@ -127,6 +128,7 @@ export default function CustomersScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScreenFade>
       <View style={[styles.header, contentLayout]}>
         <Text style={styles.kicker}>JSM Ledger</Text>
         <Text style={styles.title}>Customers</Text>
@@ -315,6 +317,7 @@ export default function CustomersScreen() {
       <Pressable style={styles.fab} onPress={() => setAddOpen(true)}>
         <Plus color={colors.white} size={24} />
       </Pressable>
+      </ScreenFade>
 
       <Modal visible={addOpen} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
@@ -505,7 +508,7 @@ const styles = StyleSheet.create({
   sortChipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   sortChipText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
   sortChipTextActive: { color: '#BFDBFE' },
-  listContent: { padding: spacing.lg, paddingBottom: 110 },
+  listContent: { padding: spacing.lg, paddingBottom: 160 },
   deleteRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -518,7 +521,7 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: spacing.lg,
-    bottom: spacing.xl,
+    bottom: 112,
     width: 54,
     height: 54,
     borderRadius: 27,

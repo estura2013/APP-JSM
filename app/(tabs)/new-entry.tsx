@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenFade } from '@/components/ScreenFade';
 import {
   Button,
   Card,
@@ -162,6 +163,7 @@ export default function NewEntryScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <ScreenFade>
         <ScrollView
           contentContainerStyle={[styles.scroll, contentLayout]}
           keyboardShouldPersistTaps="handled"
@@ -330,6 +332,7 @@ export default function NewEntryScreen() {
             />
           </Card>
         </ScrollView>
+        </ScreenFade>
       </KeyboardAvoidingView>
 
       <Modal visible={pickerOpen} animationType="slide" transparent>
@@ -446,7 +449,7 @@ export default function NewEntryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
+  scroll: { padding: spacing.lg, paddingBottom: 150 },
   header: { marginBottom: spacing.lg },
   kicker: {
     color: colors.accent,

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenFade } from '@/components/ScreenFade';
 import { TransactionRow } from '@/components/TransactionRow';
 import {
   Button,
@@ -80,10 +81,12 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={[styles.scroll, contentLayout]}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScreenFade>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.scroll, contentLayout]}
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.header}>
           <View>
             <Text style={styles.kicker}>JSM Ledger</Text>
@@ -186,13 +189,14 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      </ScreenFade>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
+  scroll: { padding: spacing.lg, paddingBottom: 150 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
