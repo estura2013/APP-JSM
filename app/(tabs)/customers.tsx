@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CustomerRow } from '@/components/CustomerRow';
+import { useRole } from '@/components/RoleProvider';
 import { ScreenFade } from '@/components/ScreenFade';
 import { Button, Card, EmptyState, Field, Input } from '@/components/ui';
 import { colors, contentLayout, radius, spacing } from '@/constants/theme';
@@ -39,6 +40,7 @@ export default function CustomersScreen() {
   const router = useRouter();
   const { ready, customers, entries, balanceFor, addCustomer, deleteCustomer } =
     useLedger();
+  const { isAdmin } = useRole();
 
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('due');
@@ -266,13 +268,15 @@ export default function CustomersScreen() {
                 })
               }
             />
-            <Pressable
-              style={styles.deleteRow}
-              onPress={() => setPendingDelete(item)}
-            >
-              <Trash2 color={colors.textFaint} size={14} />
-              <Text style={styles.deleteText}>Remove customer</Text>
-            </Pressable>
+            {isAdmin ? (
+              <Pressable
+                style={styles.deleteRow}
+                onPress={() => setPendingDelete(item)}
+              >
+                <Trash2 color={colors.textFaint} size={14} />
+                <Text style={styles.deleteText}>Remove customer</Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
         ListEmptyComponent={

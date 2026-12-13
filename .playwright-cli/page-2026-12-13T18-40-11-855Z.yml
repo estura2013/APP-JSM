@@ -1,0 +1,69 @@
+- generic [ref=e412]:
+  - generic [ref=e413]:
+    - generic [ref=e462]:
+      - generic [ref=e463]:
+        - generic [ref=e464]:
+          - generic [ref=e465]: JSM Ledger
+          - generic [ref=e466]: Dashboard
+        - button [ref=e515] [cursor=pointer]:
+          - generic [ref=e469]: Entry
+      - generic [ref=e470]:
+        - generic [ref=e471]:
+          - generic [ref=e473]: Total Sales (This Month)
+          - generic [ref=e474]: ₹500
+          - generic [ref=e475]: Sale value booked this month
+        - generic [ref=e476]:
+          - generic [ref=e478]: Payments Received
+          - generic [ref=e479]: ₹0
+          - generic [ref=e480]: Received this month across all entries
+        - generic [ref=e481]:
+          - generic [ref=e483]: Pending Receivable
+          - generic [ref=e484]: ₹1,500
+          - generic [ref=e485]: Total outstanding across ledger
+      - generic [ref=e486]:
+        - button [ref=e516] [cursor=pointer]:
+          - generic [ref=e488]: Add Sale
+        - button [ref=e517] [cursor=pointer]:
+          - generic [ref=e490]: Record Payment
+      - generic [ref=e491]:
+        - generic [ref=e492]: Recent Transactions
+        - generic [ref=e493] [cursor=pointer]: View reports
+      - button [ref=e518] [cursor=pointer]:
+        - generic [ref=e497]:
+          - generic [ref=e498]: role test sale
+          - generic [ref=e499]:
+            - generic [ref=e500]: 13 Dec 2026
+            - generic [ref=e501]: •
+            - generic [ref=e502]: Role Test Co
+            - generic [ref=e503]: •
+            - generic [ref=e504]: Credit
+        - generic [ref=e505]:
+          - generic [ref=e506]: +₹500
+          - generic [ref=e507]: Credit Sale
+      - generic [ref=e510]: Browse all customers
+    - generic [ref=e523]:
+      - generic [ref=e524]:
+        - generic [ref=e525]: JSM Ledger
+        - generic [ref=e526]: Customers
+        - generic [ref=e527]: 1 customers · ₹1,500 pending · ₹0 in advance
+      - generic [ref=e528]:
+        - textbox "Search customers" [ref=e533]
+        - button "All" [ref=e535] [cursor=pointer]
+        - generic [ref=e539]:
+          - generic [ref=e540] [cursor=pointer]: Due (high → low)
+          - generic [ref=e542] [cursor=pointer]: Name (A → Z)
+          - generic [ref=e544] [cursor=pointer]: Most recent activity
+      - generic [ref=e549]:
+        - button "RT Role Test Co ₹1,500 Due" [ref=e550] [cursor=pointer]:
+          - generic [ref=e551]: RT
+          - generic [ref=e553]: Role Test Co
+          - generic [ref=e555]:
+            - generic [ref=e556]: ₹1,500
+            - generic [ref=e557]: Due
+        - generic [ref=e558] [cursor=pointer]: Remove customer
+      - generic [ref=e563] [cursor=pointer]
+  - generic [ref=e429]:
+    - tab "Dashboard" [ref=e430] [cursor=pointer]
+    - tab "New Entry" [ref=e439] [cursor=pointer]
+    - tab "Customers" [active] [ref=e445] [cursor=pointer]
+    - tab "Reports" [ref=e454] [cursor=pointer]

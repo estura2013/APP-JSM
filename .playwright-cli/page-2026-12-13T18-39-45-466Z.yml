@@ -1,0 +1,14 @@
+- generic [ref=e381]:
+  - generic [ref=e382]: JSM
+  - generic [ref=e384]: JSM Ledger
+  - generic [ref=e385]: Staff sign in
+  - generic [ref=e386]: Sign in to view and record sales ledger entries.
+  - generic [ref=e387]:
+    - generic [ref=e388]:
+      - generic [ref=e389]: Email
+      - textbox "you@company.com" [ref=e394]
+    - generic [ref=e395]:
+      - generic [ref=e396]: Password
+      - textbox "Your password" [ref=e401]
+    - button "Sign In" [ref=e402] [cursor=pointer]
+    - generic [ref=e404] [cursor=pointer]: Don't have an account? Sign up

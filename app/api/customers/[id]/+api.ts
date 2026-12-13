@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { idFromPath, jsonError, requireSession } from '@/lib/apiServer';
+import { idFromPath, jsonError, requireActor, requireAdmin } from '@/lib/apiServer';
 import { db } from '@/lib/db';
 import { customers } from '@/lib/schema';
 import { customerPatchSchema } from '@/lib/validation';
 
 export async function PUT(request: Request) {
-  const session = await requireSession(request);
-  if (!session) return jsonError('Not signed in', 401);
+  const actor = await requireActor(request);
+  if (!actor) return jsonError('Not signed in', 401);
 
   const id = idFromPath(request, 'customers');
   if (!id) return jsonError('Customer id is required', 400);
@@ -34,8 +34,8 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const session = await requireSession(request);
-  if (!session) return jsonError('Not signed in', 401);
+  const actor = await requireAdmin(request);
+  if (actor instanceof Response) return actor;
 
   const id = idFromPath(request, 'customers');
   if (!id) return jsonError('Customer id is required', 400);

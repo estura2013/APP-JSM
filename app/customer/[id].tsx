@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useRole } from '@/components/RoleProvider';
 import { ScreenFade } from '@/components/ScreenFade';
 import { ShareSheet } from '@/components/ShareSheet';
 import { Button, Card, EmptyState, LoadingState } from '@/components/ui';
@@ -30,6 +31,7 @@ export default function CustomerLedgerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { ready, customers, statementFor, totalsFor, deleteEntry } = useLedger();
+  const { isAdmin } = useRole();
   const [shareOpen, setShareOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<LedgerEntry | null>(null);
 
@@ -230,14 +232,18 @@ export default function CustomerLedgerScreen() {
                 >
                   {currency(runningBalance)}
                 </Text>
-                <Pressable
-                  onPress={() => setPendingDelete(entry)}
-                  hitSlop={8}
-                  style={styles.colAction}
-                  accessibilityLabel="Delete entry"
-                >
-                  <Trash2 color={colors.textFaint} size={14} />
-                </Pressable>
+                {isAdmin ? (
+                  <Pressable
+                    onPress={() => setPendingDelete(entry)}
+                    hitSlop={8}
+                    style={styles.colAction}
+                    accessibilityLabel="Delete entry"
+                  >
+                    <Trash2 color={colors.textFaint} size={14} />
+                  </Pressable>
+                ) : (
+                  <View style={styles.colAction} />
+                )}
               </View>
             ))}
           </Card>

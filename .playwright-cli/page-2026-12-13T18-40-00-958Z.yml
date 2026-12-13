@@ -1,0 +1,9 @@
+- generic [ref=e412]:
+  - generic [ref=e418]:
+    - progressbar [ref=e419]
+    - generic [ref=e424]: Loading ledger…
+  - generic [ref=e429]:
+    - tab "Dashboard" [ref=e430] [cursor=pointer]
+    - tab "New Entry" [ref=e439] [cursor=pointer]
+    - tab "Customers" [ref=e445] [cursor=pointer]
+    - tab "Reports" [ref=e454] [cursor=pointer]

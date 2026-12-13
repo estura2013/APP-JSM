@@ -3,6 +3,7 @@ import { ChevronRight, Download, LogOut, Share2 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRole } from '@/components/RoleProvider';
 import { ScreenFade } from '@/components/ScreenFade';
 import { ShareSheet } from '@/components/ShareSheet';
 import { Badge, Button, Card, EmptyState, Field, Input, SectionTitle } from '@/components/ui';
@@ -40,6 +41,7 @@ const RANGES: { key: RangeKey; label: string }[] = [
 export default function ReportsScreen() {
   const router = useRouter();
   const { ready, entries, customers, balanceFor, refresh } = useLedger();
+  const { isAdmin } = useRole();
   const { data: session } = authClient.useSession();
   const [rangeKey, setRangeKey] = useState<RangeKey>('month');
   const [customFrom, setCustomFrom] = useState('');
@@ -538,6 +540,28 @@ export default function ReportsScreen() {
                 <Text style={styles.accountEmail} numberOfLines={1}>
                   {session?.user?.email ?? 'Staff account'}
                 </Text>
+                <View style={styles.roleRow}>
+                  <View
+                    style={[
+                      styles.roleBadge,
+                      isAdmin ? styles.roleBadgeAdmin : styles.roleBadgeStaff,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.roleBadgeText,
+                        isAdmin ? styles.roleBadgeTextAdmin : styles.roleBadgeTextStaff,
+                      ]}
+                    >
+                      {isAdmin ? 'ADMIN' : 'STAFF'}
+                    </Text>
+                  </View>
+                  <Text style={styles.roleCaption}>
+                    {isAdmin
+                      ? 'Full access — can remove entries and customers'
+                      : 'Can add entries — deletion is admin only'}
+                  </Text>
+                </View>
               </View>
               <Pressable
                 onPress={() => {
@@ -772,6 +796,25 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   accountEmail: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 2 },
+  roleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    flexWrap: 'wrap',
+  },
+  roleBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  roleBadgeAdmin: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  roleBadgeStaff: { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+  roleBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.6 },
+  roleBadgeTextAdmin: { color: '#BFDBFE' },
+  roleBadgeTextStaff: { color: colors.textMuted },
+  roleCaption: { color: colors.textFaint, fontSize: 10, flexShrink: 1 },
   signOutBtn: {
     flexDirection: 'row',
     alignItems: 'center',

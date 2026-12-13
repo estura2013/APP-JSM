@@ -1,0 +1,167 @@
+- generic [ref=e49]:
+  - generic [ref=e50]:
+    - generic [ref=e99]:
+      - generic [ref=e100]:
+        - generic [ref=e101]:
+          - generic [ref=e102]: JSM Ledger
+          - generic [ref=e103]: Dashboard
+        - button [ref=e152] [cursor=pointer]:
+          - generic [ref=e106]: Entry
+      - generic [ref=e107]:
+        - generic [ref=e108]:
+          - generic [ref=e110]: Total Sales (This Month)
+          - generic [ref=e111]: ₹500
+          - generic [ref=e112]: Sale value booked this month
+        - generic [ref=e113]:
+          - generic [ref=e115]: Payments Received
+          - generic [ref=e116]: ₹0
+          - generic [ref=e117]: Received this month across all entries
+        - generic [ref=e118]:
+          - generic [ref=e120]: Pending Receivable
+          - generic [ref=e121]: ₹1,500
+          - generic [ref=e122]: Total outstanding across ledger
+      - generic [ref=e123]:
+        - button [ref=e153] [cursor=pointer]:
+          - generic [ref=e125]: Add Sale
+        - button [ref=e154] [cursor=pointer]:
+          - generic [ref=e127]: Record Payment
+      - generic [ref=e128]:
+        - generic [ref=e129]: Recent Transactions
+        - generic [ref=e130] [cursor=pointer]: View reports
+      - button [ref=e155] [cursor=pointer]:
+        - generic [ref=e134]:
+          - generic [ref=e135]: role test sale
+          - generic [ref=e136]:
+            - generic [ref=e137]: 13 Dec 2026
+            - generic [ref=e138]: •
+            - generic [ref=e139]: Role Test Co
+            - generic [ref=e140]: •
+            - generic [ref=e141]: Credit
+        - generic [ref=e142]:
+          - generic [ref=e143]: +₹500
+          - generic [ref=e144]: Credit Sale
+      - generic [ref=e147]: Browse all customers
+    - generic [ref=e160]:
+      - generic [ref=e161]:
+        - generic [ref=e162]: JSM Ledger
+        - generic [ref=e163]: Customers
+        - generic [ref=e164]: 1 customers · ₹1,500 pending · ₹0 in advance
+      - generic [ref=e165]:
+        - textbox [ref=e197]:
+          - /placeholder: Search customers
+        - button [ref=e198] [cursor=pointer]:
+          - generic [ref=e175]: All
+        - generic [ref=e176]:
+          - generic [ref=e177] [cursor=pointer]: Due (high → low)
+          - generic [ref=e179] [cursor=pointer]: Name (A → Z)
+          - generic [ref=e181] [cursor=pointer]: Most recent activity
+      - button [ref=e199] [cursor=pointer]:
+        - generic [ref=e188]: RT
+        - generic [ref=e190]: Role Test Co
+        - generic [ref=e192]:
+          - generic [ref=e193]: ₹1,500
+          - generic [ref=e194]: Due
+      - generic [ref=e195] [cursor=pointer]
+    - generic [ref=e206]:
+      - generic [ref=e207]:
+        - generic [ref=e208]: JSM Ledger
+        - generic [ref=e209]: Reports
+      - generic [ref=e210]:
+        - generic [ref=e211] [cursor=pointer]: Today
+        - generic [ref=e213] [cursor=pointer]: This Week
+        - generic [ref=e215] [cursor=pointer]: This Month
+        - generic [ref=e217] [cursor=pointer]: Custom
+        - generic [ref=e219] [cursor=pointer]: All Time
+      - generic [ref=e222]:
+        - generic [ref=e223]: Showing
+        - generic [ref=e224]: 01 Dec – 13 Dec
+        - generic [ref=e225]: 1 transaction
+      - generic [ref=e226]:
+        - button "Export CSV" [ref=e227] [cursor=pointer]
+        - button "Share Statement" [ref=e229] [cursor=pointer]
+      - generic [ref=e231]:
+        - generic [ref=e232]:
+          - generic [ref=e233]: Total Sales
+          - generic [ref=e234]: ₹500
+        - generic [ref=e235]:
+          - generic [ref=e236]: Payments Received
+          - generic [ref=e237]: ₹0
+        - generic [ref=e238]:
+          - generic [ref=e239]: Credit / Unpaid
+          - generic [ref=e240]: ₹500
+        - generic [ref=e241]:
+          - generic [ref=e242]: Net Change
+          - generic [ref=e243]: ₹500
+      - generic [ref=e244]:
+        - generic [ref=e245]: Collection Performance
+        - generic [ref=e248]: 0% of sales value collected as payment in this period
+        - generic [ref=e249]:
+          - generic [ref=e250]: Outstanding across ledger
+          - generic [ref=e251]: ₹1,500
+      - generic [ref=e252]: Monthly Trend (last 6 months)
+      - generic [ref=e254]:
+        - generic [ref=e256]:
+          - generic [ref=e257]: Jul
+          - generic [ref=e258]: ₹0 · ₹0
+        - generic [ref=e265]:
+          - generic [ref=e266]: Aug
+          - generic [ref=e267]: ₹0 · ₹0
+        - generic [ref=e274]:
+          - generic [ref=e275]: Sept
+          - generic [ref=e276]: ₹0 · ₹0
+        - generic [ref=e283]:
+          - generic [ref=e284]: Oct
+          - generic [ref=e285]: ₹0 · ₹0
+        - generic [ref=e292]:
+          - generic [ref=e293]: Nov
+          - generic [ref=e294]: ₹0 · ₹0
+        - generic [ref=e301]:
+          - generic [ref=e302]: Dec
+          - generic [ref=e303]: ₹500 · ₹0
+        - generic [ref=e309]:
+          - generic [ref=e310]: Sales
+          - generic [ref=e313]: Payments
+      - generic [ref=e316]: Payment Mode Split
+      - generic [ref=e318]:
+        - generic [ref=e319]:
+          - generic [ref=e320]:
+            - generic [ref=e321]: Cash
+            - generic [ref=e322]: ₹0 (0%)
+          - generic [ref=e324]: 0 transactions
+        - generic [ref=e325]:
+          - generic [ref=e326]:
+            - generic [ref=e327]: UPI / Bank Transfer
+            - generic [ref=e328]: ₹0 (0%)
+          - generic [ref=e330]: 0 transactions
+        - generic [ref=e331]:
+          - generic [ref=e332]:
+            - generic [ref=e333]: Cheque
+            - generic [ref=e334]: ₹0 (0%)
+          - generic [ref=e336]: 0 transactions
+      - generic [ref=e337]: Receivables by Customer
+      - generic [ref=e339] [cursor=pointer]:
+        - generic [ref=e340]:
+          - generic [ref=e341]: Role Test Co
+          - generic [ref=e342]: Sales ₹500 · Paid ₹0
+        - generic [ref=e343]:
+          - generic [ref=e344]: ₹1,500
+          - generic [ref=e345]: Due
+      - generic [ref=e355]: Recent Activity
+      - generic [ref=e357]:
+        - generic [ref=e358]: Sale
+        - generic [ref=e360]: role test sale
+        - generic [ref=e361]: 13 Dec 2026
+      - generic [ref=e362] [cursor=pointer]: Refresh data
+      - generic [ref=e364]:
+        - generic [ref=e365]:
+          - generic [ref=e366]: Signed in as
+          - generic [ref=e367]: role.a@test.local
+          - generic [ref=e368]:
+            - generic [ref=e369]: STAFF
+            - generic [ref=e371]: Can add entries — deletion is admin only
+        - button "Sign out" [ref=e372] [cursor=pointer]
+  - generic [ref=e66]:
+    - tab "Dashboard" [ref=e67] [cursor=pointer]
+    - tab "New Entry" [ref=e76] [cursor=pointer]
+    - tab "Customers" [ref=e82] [cursor=pointer]
+    - tab "Reports" [active] [ref=e91] [cursor=pointer]
