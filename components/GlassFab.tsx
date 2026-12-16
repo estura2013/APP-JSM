@@ -1,23 +1,32 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlusCircle } from 'lucide-react-native';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { colors, contentLayout, spacing } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 
 const SIZE = 52;
 
 export function GlassFab({
   onPress,
   accessibilityLabel = 'Create entry',
+  style,
 }: {
   onPress: () => void;
   accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   const press = useSharedValue(1);
 
@@ -26,49 +35,34 @@ export function GlassFab({
   }));
 
   return (
-    <View pointerEvents="box-none" style={styles.wrap}>
-      <View pointerEvents="box-none" style={[styles.align, contentLayout]}>
-        <Animated.View style={[styles.button, pressStyle]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={accessibilityLabel}
-            onPress={onPress}
-            onPressIn={() => {
-              press.value = withTiming(0.9, { duration: 90 });
-            }}
-            onPressOut={() => {
-              press.value = withSpring(1, { damping: 12, stiffness: 320 });
-            }}
-            style={styles.pressable}
-          >
-            <LinearGradient
-              colors={['#60A5FA', colors.accent, '#7C3AED']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.gradient}
-            >
-              <View style={styles.ring} />
-              <PlusCircle color={colors.white} size={26} strokeWidth={2.2} />
-            </LinearGradient>
-          </Pressable>
-        </Animated.View>
-      </View>
-    </View>
+    <Animated.View style={[styles.button, pressStyle, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        onPressIn={() => {
+          press.value = withTiming(0.9, { duration: 90 });
+        }}
+        onPressOut={() => {
+          press.value = withSpring(1, { damping: 12, stiffness: 320 });
+        }}
+        style={styles.pressable}
+      >
+        <LinearGradient
+          colors={['#60A5FA', colors.accent, '#7C3AED']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradient}
+        >
+          <View style={styles.ring} />
+          <PlusCircle color={colors.white} size={26} strokeWidth={2.2} />
+        </LinearGradient>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  align: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: spacing.lg,
-  },
   button: {
     width: SIZE,
     height: SIZE,
