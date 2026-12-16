@@ -26,6 +26,28 @@ export const userRoles = pgTable('user_roles', {
 
 export type UserRole = (typeof userRoles.$inferSelect)['role'];
 
+/**
+ * Invite-only access. A sign-up is only allowed when a pending invitation
+ * exists for the email address, and the invited role is applied on sign-up.
+ */
+export const invitations = pgTable('invitations', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  role: text('role', { enum: ['admin', 'staff'] })
+    .notNull()
+    .default('staff'),
+  status: text('status', { enum: ['pending', 'accepted', 'revoked'] })
+    .notNull()
+    .default('pending'),
+  invitedBy: text('invited_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+});
+
+export type InvitationRow = typeof invitations.$inferSelect;
+
 export const customers = pgTable('customers', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

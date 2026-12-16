@@ -1,10 +1,19 @@
 import { Tabs } from 'expo-router';
-import { BarChart3, LayoutDashboard, PlusCircle, Users } from 'lucide-react-native';
+import {
+  BarChart3,
+  LayoutDashboard,
+  PlusCircle,
+  ShieldCheck,
+  Users,
+} from 'lucide-react-native';
 import React from 'react';
 import { GlassTabBar } from '@/components/GlassTabBar';
+import { useRole } from '@/components/RoleProvider';
 import { colors } from '@/constants/theme';
 
 export default function TabLayout() {
+  const { isAdmin } = useRole();
+
   return (
     <Tabs
       tabBar={(props) => <GlassTabBar {...props} />}
@@ -48,6 +57,16 @@ export default function TabLayout() {
         options={{
           title: 'Reports',
           tabBarIcon: ({ color, size }) => <BarChart3 color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="workspace"
+        options={{
+          title: 'Workspace',
+          href: isAdmin ? undefined : null,
+          tabBarIcon: ({ color, size }) => (
+            <ShieldCheck color={color} size={size} />
+          ),
         }}
       />
     </Tabs>

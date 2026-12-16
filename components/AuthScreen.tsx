@@ -78,9 +78,18 @@ export function AuthScreen() {
             <Text style={styles.title}>{isSignup ? 'Create your account' : 'Staff sign in'}</Text>
             <Text style={styles.subtitle}>
               {isSignup
-                ? 'Set up a staff account to access the ledger.'
+                ? 'Account creation is invite-only. Use the email your workspace admin invited.'
                 : 'Sign in to view and record sales ledger entries.'}
             </Text>
+
+            {isSignup ? (
+              <View style={styles.inviteNote}>
+                <Text style={styles.inviteNoteText}>
+                  Not invited yet? Ask your admin to send an invitation from
+                  Workspace Control.
+                </Text>
+              </View>
+            ) : null}
 
             <View style={styles.form}>
               {isSignup ? (
@@ -194,6 +203,13 @@ const styles = StyleSheet.create({
   },
   title: { color: colors.text, fontSize: 24, fontWeight: '800', marginTop: 4 },
   subtitle: { color: colors.textMuted, fontSize: 13, marginTop: 6, lineHeight: 19 },
+  inviteNote: {
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  inviteNoteText: { color: '#BFDBFE', fontSize: 12, lineHeight: 17 },
   form: { marginTop: spacing.xl },
   inputWrap: {
     flexDirection: 'row',

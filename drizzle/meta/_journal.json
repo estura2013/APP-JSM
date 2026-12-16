@@ -15,6 +15,13 @@
       "when": 1797186857951,
       "tag": "0001_aspiring_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797447769345,
+      "tag": "0002_superb_wolfsbane",
+      "breakpoints": true
     }
   ]
 }

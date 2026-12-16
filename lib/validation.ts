@@ -64,3 +64,10 @@ export const entryPatchSchema = z
 
 export type CustomerInput = z.infer<typeof customerInputSchema>;
 export type EntryInput = z.infer<typeof entryInputSchema>;
+
+export const invitationInputSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+  role: z.enum(['admin', 'staff']),
+});
+
+export type InvitationInput = z.infer<typeof invitationInputSchema>;

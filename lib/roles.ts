@@ -7,6 +7,12 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? '')
   .map((email) => email.trim().toLowerCase())
   .filter(Boolean);
 
+/** Emails always allowed to sign up and become admin (recovery / owner). */
+export function isAllowlistedAdmin(email?: string | null): boolean {
+  const normalized = email?.trim().toLowerCase();
+  return Boolean(normalized && ADMIN_EMAILS.includes(normalized));
+}
+
 /**
  * Resolves a user's role, creating it on first use.
  *
