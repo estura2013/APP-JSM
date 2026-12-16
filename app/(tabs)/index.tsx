@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GlassFab } from '@/components/GlassFab';
 import { ScreenFade } from '@/components/ScreenFade';
 import { TransactionRow } from '@/components/TransactionRow';
 import {
@@ -183,11 +182,6 @@ export default function DashboardScreen() {
         </View>
       </ScrollView>
       </ScreenFade>
-
-      <GlassFab
-        accessibilityLabel="Create entry"
-        onPress={() => router.push('/(tabs)/new-entry')}
-      />
     </SafeAreaView>
   );
 }

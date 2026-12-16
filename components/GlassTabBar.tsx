@@ -13,8 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GlassFab } from '@/components/GlassFab';
-import { colors, contentLayout, spacing } from '@/constants/theme';
+import { colors, contentLayout } from '@/constants/theme';
 
 const BAR_HEIGHT = 64;
 const FLOATER_SIZE = 52;
@@ -112,11 +111,6 @@ export function GlassTabBar({ state, descriptors, navigation }: BottomTabBarProp
     size: 24,
   });
 
-  const entryRoute = state.routes.find((route) => route.name === 'new-entry');
-  const openNewEntry = () => {
-    if (entryRoute) navigation.navigate(entryRoute.name, entryRoute.params);
-  };
-
   return (
     <View
       pointerEvents="box-none"
@@ -187,14 +181,6 @@ export function GlassTabBar({ state, descriptors, navigation }: BottomTabBarProp
               {activeIcon}
             </LinearGradient>
           </Animated.View>
-
-          {activeRoute.name === 'index' ? (
-            <GlassFab
-              style={styles.entryFab}
-              accessibilityLabel="Create entry"
-              onPress={openNewEntry}
-            />
-          ) : null}
         </View>
       </View>
     </View>
