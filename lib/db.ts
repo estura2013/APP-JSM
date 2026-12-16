@@ -91,27 +91,26 @@ const dbHostname = (() => {
 
 const originalLookup = dns.lookup;
 
-const patchedLookup: typeof dns.lookup = (((
+type LookupCallback = (
+  err: NodeJS.ErrnoException | null,
+  address: unknown,
+  family?: number,
+) => void;
+
+function patchedLookup(
   hostname: string,
   options: unknown,
   callback: unknown,
-) => {
+): void {
   const opts =
     typeof options === 'function'
       ? ({} as dns.LookupOptions)
       : ((options ?? {}) as dns.LookupOptions);
-  const cb = (typeof options === 'function' ? options : callback) as (
-    err: NodeJS.ErrnoException | null,
-    address: unknown,
-    family?: number,
-  ) => void;
+  const cb = (typeof options === 'function' ? options : callback) as LookupCallback;
 
   if (hostname !== dbHostname) {
-    return originalLookup(
-      hostname,
-      options as never,
-      callback as never,
-    );
+    originalLookup(hostname, options as never, callback as never);
+    return;
   }
 
   resolveHost(hostname)
@@ -123,10 +122,10 @@ const patchedLookup: typeof dns.lookup = (((
       }
     })
     .catch((err) => cb(err, undefined));
-}) as unknown as typeof dns.lookup;
+}
 
 if (dbHostname) {
-  dns.lookup = patchedLookup;
+  dns.lookup = patchedLookup as unknown as typeof dns.lookup;
 }
 
 const globalForDb = globalThis as unknown as {
