@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import {
   Pressable,
@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { GlassFab } from '@/components/GlassFab';
 import { ScreenFade } from '@/components/ScreenFade';
 import { TransactionRow } from '@/components/TransactionRow';
 import {
@@ -92,14 +93,6 @@ export default function DashboardScreen() {
             <Text style={styles.kicker}>JSM Ledger</Text>
             <Text style={styles.title}>Dashboard</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/(tabs)/new-entry')}
-            style={styles.headerAction}
-          >
-            <Plus color={colors.white} size={18} />
-            <Text style={styles.headerActionText}>Entry</Text>
-          </Pressable>
         </View>
 
         <View style={styles.statsGrid}>
@@ -190,6 +183,11 @@ export default function DashboardScreen() {
         </View>
       </ScrollView>
       </ScreenFade>
+
+      <GlassFab
+        accessibilityLabel="Create entry"
+        onPress={() => router.push('/(tabs)/new-entry')}
+      />
     </SafeAreaView>
   );
 }
@@ -211,16 +209,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   title: { color: colors.text, fontSize: 26, fontWeight: '800', marginTop: 2 },
-  headerAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.md,
-    height: 40,
-    borderRadius: radius.md,
-  },
-  headerActionText: { color: colors.white, fontWeight: '700', fontSize: 14 },
   statsGrid: { gap: spacing.md, marginBottom: spacing.lg },
   statCard: {
     backgroundColor: colors.surface,
